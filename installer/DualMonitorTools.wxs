@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Product Id="*" Name="Dual Monitor Tools" Language="1033" Version="$(var.Version)"
+           Manufacturer="Dual Monitor Tools (local build)" UpgradeCode="9AEC1AB7-2DEA-473D-80E4-D794A5176629">
+    <Package InstallerVersion="500" Compressed="yes" InstallScope="perMachine" Platform="x86" />
+    <MajorUpgrade Schedule="afterInstallExecute" MigrateFeatures="yes"
+                  DowngradeErrorMessage="A newer version of Dual Monitor Tools is already installed." />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+    <PropertyRef Id="NETFRAMEWORK40CLIENT" />
+    <Condition Message="Dual Monitor Tools requires .NET Framework 4 or later.">Installed OR NETFRAMEWORK40CLIENT</Condition>
+    <Property Id="DISABLEADVTSHORTCUTS" Value="1" />
+    <Icon Id="DMT.ico" SourceFile="DMT\DMT\DMT.ico" />
+    <Property Id="ARPPRODUCTICON" Value="DMT.ico" />
+
+    <!-- Retain the 2.13 component identities and paths during an in-place upgrade.
+         User preferences, commands and providers never belong to the MSI. -->
+    <Directory Id="TARGETDIR" Name="SourceDir">
+      <Directory Id="ProgramFilesFolder">
+        <Directory Id="APPLICATIONROOTDIRECTORY" Name="Dual Monitor Tools">
+          <Component Id="dmt.exe" Guid="AC8ACB03-F948-40CE-9C35-297FF94C7C35">
+            <File Id="dmt.exe" Source="DMT\DMT\bin\Release\DMT.exe" KeyPath="yes">
+              <Shortcut Id="DmtStartMenuShortcut" Directory="ApplicationMenuFolder" Name="DMT"
+                        Advertise="yes" WorkingDirectory="APPLICATIONROOTDIRECTORY" />
+            </File>
+          </Component>
+          <Component Id="DualWallpaper.exe" Guid="EAE2FDAA-172E-4321-987F-2EE40DD4CB26">
+            <File Id="DualWallpaper.exe" Source="DualWallpaper\DualWallpaper\bin\Release\DualWallpaper.exe" KeyPath="yes">
+              <Shortcut Id="DualWallpaperShortcut" Directory="ApplicationMenuFolder" Name="DualWallpaper"
+                        Advertise="yes" WorkingDirectory="APPLICATIONROOTDIRECTORY" />
+            </File>
+          </Component>
+          <Component Id="FileLocations.xml" Guid="A652924F-B277-4A7C-8B78-FA1D6F9F43FE" NeverOverwrite="yes">
+            <File Id="FileLocations.xml" Source="installer\DmtFileLocations.xml" KeyPath="yes" />
+          </Component>
+          <Component Id="Changes.txt" Guid="8DA20C33-EE30-4E16-BE4D-4A1B40C469BD">
+            <File Id="Changes.txt" Source="CHANGES.txt" KeyPath="yes" />
+          </Component>
+          <Component Id="Copying.txt" Guid="027947FE-8219-4233-9998-63AEDC347DA0">
+            <File Id="Copying.txt" Source="COPYING.txt" KeyPath="yes" />
+          </Component>
+          <Component Id="Readme.txt" Guid="F1855F05-C3DE-4A29-857F-BE0C66424BEE">
+            <File Id="Readme.txt" Source="README.txt" KeyPath="yes" />
+          </Component>
+          <Component Id="Thanks.txt" Guid="B7C9E53F-BA59-4B22-8FFF-4877E7031E9F">
+            <File Id="Thanks.txt" Source="THANKS.txt" KeyPath="yes" />
+          </Component>
+        </Directory>
+      </Directory>
+      <Directory Id="ProgramMenuFolder">
+        <Directory Id="ApplicationMenuFolder" Name="Dual Monitor Tools">
+          <Component Id="DmtShortcut" Guid="A33388CB-2EE0-42F0-A692-2DB06400C0B5">
+            <RemoveFolder Id="RemoveMenuFolder" On="uninstall" />
+            <RegistryValue Root="HKMU" Key="Software\GNE\Dual Monitor Tools" Name="installed" Type="integer" Value="1" KeyPath="yes" />
+          </Component>
+          <Component Id="DualWallpaperShortcut" Guid="2BFC3FD6-0157-4B9B-9B03-0A3D81E5F0F2">
+            <RegistryValue Root="HKMU" Key="Software\GNE\Dual Monitor Tools" Name="ScreenSaverInstalled" Type="integer" Value="1" KeyPath="yes" />
+          </Component>
+        </Directory>
+      </Directory>
+      <Directory Id="SystemFolder">
+        <Component Id="DmtWallpaper.scr" Guid="4DEDD7C5-9D22-4376-83AA-296B9BE19DD4">
+          <File Id="DmtWallpaper.scr" Source="DmtWallpaper\DmtWallpaper\bin\Release\DmtWallpaper.scr" KeyPath="yes" />
+        </Component>
+      </Directory>
+    </Directory>
+    <Feature Id="Complete" Title="Dual Monitor Tools" Level="1" Absent="disallow" ConfigurableDirectory="APPLICATIONROOTDIRECTORY">
+      <ComponentRef Id="dmt.exe" />
+      <ComponentRef Id="FileLocations.xml" />
+      <ComponentRef Id="DmtShortcut" />
+      <ComponentRef Id="Changes.txt" />
+      <ComponentRef Id="Copying.txt" />
+      <ComponentRef Id="Readme.txt" />
+      <ComponentRef Id="Thanks.txt" />
+      <Feature Id="DualWallpaper" Title="Wallpaper creator" Level="1">
+        <ComponentRef Id="DualWallpaper.exe" />
+        <ComponentRef Id="DualWallpaperShortcut" />
+      </Feature>
+      <Feature Id="DmtWallpaper" Title="Screen saver" Level="1">
+        <ComponentRef Id="DmtWallpaper.scr" />
+      </Feature>
+    </Feature>
+    <UIRef Id="WixUI_FeatureTree" />
+    <WixVariable Id="WixUILicenseRtf" Value="$(var.License)" />
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT" Value="Launch Dual Monitor Tools" />
+    <Property Id="WixShellExecTarget" Value="[#dmt.exe]" />
+    <CustomAction Id="LaunchDMT" BinaryKey="WixCA" DllEntry="WixShellExec" Impersonate="yes" />
+    <UI>
+      <Publish Dialog="ExitDialog" Control="Finish" Event="DoAction" Value="LaunchDMT" Order="1">WIXUI_EXITDIALOGOPTIONALCHECKBOX = 1 AND NOT Installed</Publish>
+    </UI>
+  </Product>
+</Wix>

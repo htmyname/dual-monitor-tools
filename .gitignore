@@ -1,0 +1,36 @@
+# Visual Studio and local editor state
+.vs/
+.idea/
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+*~
+*.bak
+*.log
+/DMT/DMT/Modules/Cursor/CursorModule - Copy.cs
+
+# Build, NuGet, test and packaging output
+[Bb]in/
+[Oo]bj/
+[Pp]ackages/
+/dist/
+TestResults/
+TestResult.xml
+*.wixobj
+*.wixpdb
+*.msi
+*.pdb
+
+# Portable profiles may contain commands, local paths and provider keys.
+DmtSettings.xml
+DmtMagicWords.xml
+DmtWallpaperProviders.xml
+DmtWallpaperPositions/
+DmtWallpaper.bmp
+/DmtFileLocations.xml
+.env
+.env.*
+*.pfx
+*.p12
+*.snk
