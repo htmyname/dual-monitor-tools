@@ -22,7 +22,7 @@ namespace DMT.Modules.General
 		public readonly List<TrayApp> Icons = new List<TrayApp>();
 		public readonly Dictionary<string, long> Windows = new Dictionary<string, long>();
 
-		public string Rule(string device, TrayProfile profile, bool primary, BarSize size = null)
+		public string Rule(string device, TrayProfile profile, bool primary, BarSize size = null, PersistentTray persistent = null)
 		{
 			long handle;
 			if (!Windows.TryGetValue(device, out handle)) return null;
@@ -32,7 +32,19 @@ namespace DMT.Modules.General
 			else
 			{
 				value.Append((profile.QuickSettings ?? primary) ? '1' : '0').Append(':');
-				foreach (var icon in Icons) value.Append(profile.Shows(icon, primary) ? '1' : '0');
+				foreach (var icon in Icons)
+				{
+					// Prefer native callbacks during a handover. An app can have
+					// several legitimate native icons, so only suppress shortcuts.
+					if (icon.Shortcut && Icons.Exists(other => !other.Shortcut &&
+						string.Equals(other.Key, icon.Key, StringComparison.OrdinalIgnoreCase)))
+					{
+						value.Append('0');
+						continue;
+					}
+					bool? forced = persistent == null ? null : persistent.Override(icon.Key, primary);
+					value.Append((forced ?? profile.Shows(icon, primary)) ? '1' : '0');
+				}
 			}
 			if (size != null) value.Append(':').Append(size);
 			return value.ToString();
@@ -52,6 +64,7 @@ namespace DMT.Modules.General
 		volatile bool _scan = true;
 		volatile bool _paused;
 		volatile bool _check;
+		int _restoreBeforeScan;
 		string _command;
 
 		public ExplorerTraySession(Action<TraySnapshot> update, Action<Exception> failure,
@@ -90,9 +103,10 @@ namespace DMT.Modules.General
 			Wake();
 		}
 
-		public void Scan(bool includeTray)
+		public void Scan(bool includeTray, bool restoreSizes = false)
 		{
 			_includeTray = includeTray;
+			if (restoreSizes) Interlocked.Exchange(ref _restoreBeforeScan, 1);
 			Scan();
 		}
 
@@ -143,6 +157,12 @@ namespace DMT.Modules.General
 			finally { _signal.Dispose(); }
 		}
 
+		static void Restore(TextReader input, TextWriter output)
+		{
+			output.WriteLine("reset");
+			if (input.ReadLine() != "ok") throw new IOException("Could not restore the Windows tray.");
+		}
+
 		internal void RunProtocol(TextReader input, TextWriter output)
 		{
 			TraySnapshot last = null;
@@ -150,8 +170,8 @@ namespace DMT.Modules.General
 			{
 				if (_paused)
 				{
-					output.WriteLine("reset");
-					if (input.ReadLine() != "ok") throw new IOException("Could not restore the Windows tray.");
+					Interlocked.Exchange(ref _restoreBeforeScan, 0);
+					Restore(input, output);
 					last = null;
 					if (!_stop) _signal.WaitOne();
 					continue;
@@ -165,6 +185,7 @@ namespace DMT.Modules.General
 				{
 					_scan = false;
 					Interlocked.Exchange(ref _command, null);
+					if (Interlocked.Exchange(ref _restoreBeforeScan, 0) != 0) Restore(input, output);
 					bool includeTray = _includeTray;
 					output.WriteLine(includeTray ? "scan" : "bars");
 					last = ReadSnapshot(input);
@@ -196,8 +217,7 @@ namespace DMT.Modules.General
 				if (line == null) break;
 				if (line == "." && snapshot.Windows.Count > 0)
 				{
-					// Snapshot restores the original positions first. Query the live
-					// registry identifiers only after the XAML layout has settled.
+					// Correlate the captured models with Explorer's live registrations.
 					snapshot.Source = labels.Count == 0 ? new TraySource() : TraySource.Read();
 					foreach (string label in labels) snapshot.Icons.Add(snapshot.Source.Match(label.Substring(2), label[0] == 'P'));
 					return snapshot;

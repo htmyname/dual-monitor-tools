@@ -7,7 +7,7 @@ namespace DMT.Modules.General
 	using System.Windows.Forms;
 	using DMT.Library.Settings;
 
-	enum BarMode { Windows, MatchPrimary, Compact, Standard, Large, Custom, MatchPixels }
+	enum BarMode { Windows, MatchPrimary, Compact, Standard, Large, Custom, MatchPixels, MatchVisual }
 
 	// All dimensions are XAML logical pixels. Windows applies display scaling once.
 	sealed class BarSize
@@ -38,6 +38,12 @@ namespace DMT.Modules.General
 			return string.Join("/", new[] { Height, Icon, Button, SmallIcon, SmallButton, TrayScale });
 		}
 
+		public bool SameSize(BarSize other)
+		{
+			return Height == other.Height && Icon == other.Icon && Button == other.Button &&
+				SmallIcon == other.SmallIcon && SmallButton == other.SmallButton && TrayScale == other.TrayScale;
+		}
+
 		public static BarSize Parse(string value)
 		{
 			var fields = value.Split('/');
@@ -56,11 +62,28 @@ namespace DMT.Modules.General
 		public BarSize Custom = BarSize.Standard;
 		// Zero uses the density reported by Windows. Store tenths to avoid locale-dependent decimals.
 		public int DiagonalTenths;
+		public VisualMatch Match;
+
+		public bool SameSettings(BarProfile other)
+		{
+			return Mode == other.Mode && DiagonalTenths == other.DiagonalTenths && Custom.SameSize(other.Custom) &&
+				(Match == other.Match || (Match != null && other.Match != null && Match.Encode() == other.Match.Encode()));
+		}
+
+		public void CopyFrom(BarProfile source)
+		{
+			// BarSize and VisualMatch are immutable.
+			Mode = source.Mode;
+			Custom = source.Custom;
+			DiagonalTenths = source.DiagonalTenths;
+			Match = source.Match;
+		}
 
 		public string Encode(string id)
 		{
 			return Uri.EscapeDataString(id) + "|" + Mode + "|" + Custom +
-				(DiagonalTenths == 0 ? "" : "|" + DiagonalTenths);
+				(DiagonalTenths == 0 && Match == null ? "" : "|" + DiagonalTenths) +
+				(Match == null ? "" : "|" + Match.Encode());
 		}
 
 		public static Dictionary<string, BarProfile> Decode(string text)
@@ -70,15 +93,16 @@ namespace DMT.Modules.General
 			{
 				string[] fields = record.Split('|');
 				BarMode mode;
-				if ((fields.Length != 3 && fields.Length != 4) || fields[0].Length == 0 || fields[0].Length > 2048 ||
+				if (fields.Length < 3 || fields.Length > 5 || fields[0].Length == 0 || fields[0].Length > 2048 ||
 					!Enum.TryParse(fields[1], out mode) || mode.ToString() != fields[1] ||
 					!Enum.IsDefined(typeof(BarMode), mode)) continue;
 				var size = BarSize.Parse(fields[2]);
 				int diagonal = 0;
-				if (fields.Length == 4 && (!int.TryParse(fields[3], out diagonal) || diagonal < 10 || diagonal > 2000))
+				if (fields.Length >= 4 && (!int.TryParse(fields[3], out diagonal) || diagonal < 10 || diagonal > 2000))
 					diagonal = 0;
 				if (size != null) profiles[Uri.UnescapeDataString(fields[0])] =
-					new BarProfile { Mode = mode, Custom = size, DiagonalTenths = diagonal };
+					new BarProfile { Mode = mode, Custom = size, DiagonalTenths = diagonal,
+						Match = fields.Length == 5 ? VisualMatch.Decode(fields[4]) : null };
 			}
 			return profiles;
 		}
@@ -87,6 +111,7 @@ namespace DMT.Modules.General
 	sealed class BarDisplay
 	{
 		public NotificationPlacement.Display Display;
+		public System.Drawing.Rectangle Bounds;
 		public int Width, Height, Dpi, Ppi;
 		double PixelDiagonal { get { return Math.Sqrt((double)Width * Width + (double)Height * Height); } }
 		public double ReportedInches { get { return Ppi > 0 ? PixelDiagonal / Ppi : 0; } }
@@ -96,15 +121,33 @@ namespace DMT.Modules.General
 		}
 		public bool Primary;
 		public BarProfile Profile;
+
+		public BarDisplay WithProfile(BarProfile profile)
+		{
+			var copy = (BarDisplay)MemberwiseClone();
+			copy.Profile = profile;
+			return copy;
+		}
+
 		public BarMode Mode
 		{
 			get
 			{
-				return Primary && (Profile.Mode == BarMode.MatchPrimary || Profile.Mode == BarMode.MatchPixels)
+				return Primary && (Profile.Mode == BarMode.MatchPrimary || Profile.Mode == BarMode.MatchPixels || Profile.Mode == BarMode.MatchVisual)
 					? BarMode.Windows : Profile.Mode;
 			}
 		}
 		public override string ToString() { return Display.Label + (Primary ? "  (primary)" : ""); }
+
+		public bool HasMatch(BarDisplay primary)
+		{
+			return Profile.Match != null && Profile.Match.Applies(primary, this);
+		}
+
+		public double PhysicalRatio(BarDisplay primary)
+		{
+			return primary != null && primary.Density > 0 && Density > 0 ? Density / primary.Density : 0;
+		}
 
 		public BarSize Resolve(BarDisplay primary)
 		{
@@ -114,16 +157,67 @@ namespace DMT.Modules.General
 				case BarMode.Standard: return BarSize.Standard;
 				case BarMode.Large: return BarSize.Large;
 				case BarMode.Custom: return Profile.Custom;
+				case BarMode.MatchVisual:
 				case BarMode.MatchPixels:
 				case BarMode.MatchPrimary:
 					if (primary == null || !primary.Primary) return null;
 					var reference = primary.Resolve(null) ?? BarSize.Standard;
 					// Equal millimetres require equal logical size * scale / physical PPI.
 					// If either panel lacks physical data, match rendered pixel counts.
-					double density = Mode == BarMode.MatchPrimary && Density > 0 && primary.Density > 0
-						? Density / primary.Density : 1;
-					return reference.Scale(density * primary.Dpi / Dpi);
+					double ratio = Mode == BarMode.MatchPrimary ? PhysicalRatio(primary) :
+						Mode == BarMode.MatchVisual && HasMatch(primary) ? Profile.Match.Ratio : 1;
+					return reference.Scale((ratio > 0 ? ratio : 1) * primary.Dpi / Dpi);
 				default: return null;
+			}
+		}
+	}
+
+	// TaskbarSizing keeps one profile per display ID across monitor changes.
+	// Only the preview uses the copies. Shell events keep using saved profiles.
+	sealed class TaskbarDraft
+	{
+		readonly Dictionary<BarProfile, BarProfile> _edits = new Dictionary<BarProfile, BarProfile>();
+		public BarDisplay[] Screens { get; private set; }
+		public BarDisplay Primary { get; private set; }
+		public bool Dirty { get { return _edits.Any(p => !p.Key.SameSettings(p.Value)); } }
+
+		public void Refresh(IEnumerable<BarDisplay> screens)
+		{
+			Screens = screens.Select(screen =>
+			{
+				BarProfile edit;
+				if (!_edits.TryGetValue(screen.Profile, out edit))
+				{
+					edit = new BarProfile();
+					edit.CopyFrom(screen.Profile);
+					_edits.Add(screen.Profile, edit);
+				}
+				return screen.WithProfile(edit);
+			}).ToArray();
+			Primary = Screens.FirstOrDefault(d => d.Primary);
+		}
+
+		public void Apply()
+		{
+			foreach (var edit in _edits) edit.Key.CopyFrom(edit.Value);
+		}
+
+		public IEnumerable<BarDisplay> CopyTargets(BarDisplay source)
+		{
+			return Screens.Where(d => !d.Primary && d != source && (source.Mode != BarMode.MatchVisual ||
+				(source.HasMatch(Primary) && VisualMatch.SameModel(source, d))));
+		}
+
+		public void CopyProfile(BarDisplay source)
+		{
+			foreach (var target in CopyTargets(source))
+			{
+				target.Profile.Mode = source.Mode;
+				if (source.Mode == BarMode.Custom) target.Profile.Custom = source.Profile.Custom;
+				if (source.Mode == BarMode.MatchVisual) target.Profile.Match = source.Profile.Match;
+				// Physical measurements are specific to the panel model.
+				if (source.Mode == BarMode.MatchPrimary && VisualMatch.SameModel(source, target))
+					target.Profile.DiagonalTenths = source.Profile.DiagonalTenths;
 			}
 		}
 	}
@@ -155,6 +249,18 @@ namespace DMT.Modules.General
 			_stored.Value = string.Join(";", _profiles.Select(p => p.Value.Encode(p.Key)));
 		}
 
+		public bool CanReset { get { return Enabled || !string.IsNullOrEmpty(_stored.Value); } }
+
+		public void Reset()
+		{
+			Enabled = false;
+			// Clear disconnected displays too. Recreate attached profiles on the
+			// next read, using the same defaults as a new installation.
+			_profiles.Clear();
+			Invalidate();
+			Save();
+		}
+
 		public void Invalidate() { _screens = null; }
 		public IEnumerable<BarDisplay> Screens { get { return _screens ?? (_screens = Measure().ToList()); } }
 		public BarDisplay Primary { get { return Screens.FirstOrDefault(d => d.Primary); } }
@@ -174,7 +280,7 @@ namespace DMT.Modules.General
 					? (int)Math.Round((x + y) / 2.0) : 0;
 				yield return new BarDisplay
 				{
-					Display = display, Width = screen.Bounds.Width, Height = screen.Bounds.Height, Primary = screen.Primary,
+					Display = display, Bounds = screen.Bounds, Width = screen.Bounds.Width, Height = screen.Bounds.Height, Primary = screen.Primary,
 					Dpi = NotificationWatcher.Dpi(screen), Ppi = ppi, Profile = profile
 				};
 			}

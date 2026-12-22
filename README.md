@@ -14,6 +14,13 @@ Modified by @htmyname on 2026-12-22. See the [change log](CHANGES.txt) for detai
 - **2.13.4** adds independent app selection for each native Windows 11 tray.
 - **2.13.5** adds experimental taskbar sizing and physical-size recommendations for mixed-DPI displays.
 - **2.13.6** adds per-display diagonal calibration and shows the estimated rendered sizes in pixels.
+- **2.13.7** adds persistent notification icon visibility rules by executable.
+- **2.13.8** adds visual taskbar calibration and limits switch clicks to the visible control.
+- **2.13.9** lets the pointer move freely across displays during calibration.
+- **2.13.10** adds a single reset for all taskbar size profiles and calibrations.
+- **2.13.11** adds explicit taskbar saves, profile copying and a retry for partial layouts.
+- **2.13.12** guides visual calibration, restores per-monitor icon rules after window changes and adds executable pickers.
+- **2.13.13** keeps temporary shortcuts available through the hidden icons menu, updates secondary trays in place and aligns snapped windows with resized taskbars.
 
 ![Cursor settings with the primary area delay enabled](docs/cursor.png)
 
@@ -35,7 +42,13 @@ This optional feature uses Windows events and UI Automation. DMT reads the sende
 
 ## Taskbar sizes (Windows 11 x64, experimental)
 
-Open **General → Taskbar** to preview a profile for each display. The preview works with the extension off. **Match all secondary displays** links the secondary profiles to the primary display and leaves its profile unchanged. **Apply taskbar sizes** is off by default. Enabling it uses the same Explorer component as **General → Tray** and can restart Explorer. Test in a disposable Windows session first.
+Open **General → Taskbar** and choose a display. **Apply taskbar sizes** is off by default. Enabling it applies the saved profiles using the same Explorer component as **General → Tray** and can restart Explorer. Test in a disposable Windows session first.
+
+Edit one or more displays and select **Save changes** next to **Close**. With sizing enabled this applies all pending changes immediately. With sizing off it saves them for the next activation. You can switch displays or tabs without losing edits. Closing the settings window prompts you to save or discard pending edits. The global switch and confirmed reset take effect immediately.
+
+**Copy to 1 secondary display** copies the selected profile to the other secondary display. The count reflects the available destinations. The source and primary display stay unchanged. Physical matching preserves the selected mode even when an older visual calibration exists. Only matching models with the same resolution share diagonal overrides or visual measurements. Other models use their own dimensions for physical matching.
+
+Compare the preview with **Current bar** to check the actual height. If Windows keeps a previous size, select **Reapply sizes** to restore the original layout and retry the saved profiles on the existing connection.
 
 | Profile | Height | App icon | Button width | Small icon | Small button | Notification area |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -45,17 +58,52 @@ Open **General → Taskbar** to preview a profile for each display. The preview 
 
 **Windows defaults** leaves the display untouched. **Match primary** uses the primary DMT profile or the standard Windows dimensions above when the primary is untouched. It multiplies logical dimensions by the target-to-primary physical pixel density ratio and the primary-to-target Windows scaling ratio. If Windows cannot report physical density, DMT matches rendered pixel counts. The recommendation is an estimate, rounded and bounded to keep controls usable. It updates on display changes.
 
-Check the diagonal reported by Windows on each display. Some portable screens report the dimensions of a larger monitor. Choose **Use actual diagonal (inches)** and enter the panel diagonal on each affected display, including the primary if needed. This overrides the estimate for DMT only. Turn it off to use the Windows value again. At 150% scaling, an 18-inch 2560 × 1600 primary with a 72 px bar and an 18.5-inch 2560 × 1440 secondary should give a 68 px secondary bar.
+Check the diagonal reported by Windows on each display. Some portable screens report the dimensions of a larger monitor. Under **Adjust sizes**, choose **Use actual diagonal (inches)** and enter the panel diagonal on each affected display, including the primary if needed. This overrides the estimate for DMT only. Turn it off to use the Windows value again. At 150% scaling, an 18-inch 2560 × 1600 primary with a 72 px bar and an 18.5-inch 2560 × 1440 secondary should give a 68 px secondary bar.
 
-If the diagonal is unknown, choose **Match primary (pixels only)**. This compensates for Windows scaling and ignores reported density. Equal pixel counts can still give different sizes in millimetres.
+**Match primary (pixels only)** compensates for Windows scaling and ignores reported density. Equal pixel counts can still give different sizes in millimetres.
 
 Use **Adjust sizes** to edit any of the six logical values. **Notification area** scales the native tray as a group, including the app icons, hidden-icons arrow, language indicator, quick settings, clock, date and bell. Tray visibility rules stay independent. The separate overflow window and flyouts retain their Windows sizes. The group scale is limited by the bar height.
 
 The implementation uses Windows XAML controls and the existing DMT session. It was inspired by [Taskbar height and icon size by m417z](https://windhawk.net/mods/taskbar-icon-size). It uses the existing icon artwork, so enlarging a low-resolution icon can look soft. Windows controls small-icon mode. Labelled buttons retain room for their text.
 
-Sizing supports visible bottom-docked bars. It temporarily adjusts each affected monitor's work area and resizes maximized windows that filled the old work area. Turning it off releases those changes. If another shell tool or Windows build prevents correct placement, turn off sizing. See the [three-display verification procedure and results](docs/taskbar-verification.md).
+Sizing supports visible bottom-docked bars. It temporarily adjusts each affected monitor's work area. Maximized windows and snapped tiles that touched the old bottom edge follow the new edge. After Windows Snap finishes, DMT checks the visible frame against the accepted work area and corrects small gaps or offsets from the default taskbar height. Turning sizing off releases those changes. If another shell tool or Windows build prevents correct placement, turn off sizing. See the [three-display verification procedure and results](docs/taskbar-verification.md).
+
+**Reset all taskbar settings…** turns sizing off and clears custom sizes, diagonal overrides and visual calibrations for every display, including disconnected monitors. It preserves app visibility, per-monitor tray rules and cursor settings. The preview returns to the initial recommendations. Windows controls the actual taskbars until you enable sizing again.
+
+### Visual calibration
+
+Choose a secondary display in **General → Taskbar** and select **Calibrate visually**. This comparison works with sizing turned off. The blue square is the reference. The gold square sets the relative size for the selected display.
+
+DMT suspends Sticky, Locked and the explicit monitor lock while the comparison is open. Leaving the comparison restores the active cursor mode on the display under the pointer. Calibration leaves your cursor preferences unchanged.
+
+1. Look across the bezel. Drag either bright line until the top edges form a straight line, then select **Lines match**. For stacked displays, start with the left edges. This establishes a reference even if the screens sit at different heights.
+2. Move the lower gold line to match the blue line. DMT locks the first pair of edges. Use the direction buttons for progressively smaller steps when changing direction, or choose **Auto-grow** and press **Space** to stop. Fine-tune with the wheel or arrows. Hold **Shift** for ten pixels. A known diagonal makes **Use physical estimate** available as an optional starting point.
+3. Choose **Review match**. Check both pairs of lines. DMT divides the gold span by the blue span to calculate the relative density. A 100% result requires explicit confirmation. An older equal-pixel measurement remains unverified until you repeat the comparison.
+4. Optionally share the result with secondary displays of the same hardware model and resolution. Choose **Use match**, then **Save changes** in Taskbar. **Esc** cancels the comparison.
+
+**Match primary (visual)** uses the measured pixel ratio and Windows scaling. It ignores the reported physical dimensions. A different primary display or resolution requires a fresh comparison. Until then DMT matches pixel counts. **Adjust sizes → Clear visual calibration** removes the saved ratio for the selected display.
 
 ## Native tray icons (Windows 11 x64)
+
+### Persistent tray icons
+
+Open **General → Tray → Persistent tray icons**. Search for an application or type its executable name, including `.exe`, then choose a visibility rule. Turn on **Apply app visibility rules**. This works independently of the experimental multi-monitor extension.
+
+| Rule | Effect |
+| --- | --- |
+| Windows default | Restores the native icon preference. A temporary shortcut stays in the hidden icons menu and can be pinned on individual displays. |
+| Always visible | Pins the existing icon to the primary tray. Additional displays still follow their own rules. |
+| Always hidden | Keeps the app in the Windows overflow menu and excludes identified icons from the other taskbars. |
+
+Use **Browse** here or in **Notifications → App defaults** to select an executable. DMT uses only the file name. Rules ignore case and installation folder.
+
+Some apps remove their icon when their window opens. With **Apply app visibility rules** on, DMT can provide a temporary shortcut if it previously saw a live icon for that process or the registered app has a display rule or an **Always visible** rule. Click the shortcut to show the window or right-click for window actions. The original menu returns with the native icon. Windows can briefly show a transition between registrations. **Refresh apps** updates the list of names, which can include previously installed apps.
+
+For a shortcut only on the left display, select **Windows default**, enable **Customize the native Windows tray** and check only the left display in the app's row. Open the Windows hidden icons menu once and use **Refresh** if Explorer has not loaded the hidden items yet.
+
+DMT saves the previous per-icon promotion values in its settings before changing the current user's Windows 11 notification preferences. It reacts to registration changes and taskbar creation events without polling. Disabling the rules or exiting DMT normally restores the previous preferences and keeps the rules for next time. If DMT exits unexpectedly, reopen it to recover saved preferences. Windows updates can change how Explorer handles these settings.
+
+### Icons by monitor
 
 In **General → Tray**, turn on **Customize the native Windows tray**. Each column is a physical display. Enable the Windows taskbar on all displays first.
 

@@ -13,7 +13,9 @@
 		class Row
 		{
 			public Control Main;
+			public Label SwitchLabel;
 			public Control Value;
+			public Button Browse;
 			public int ValueWidth;
 			public int Height;
 			public OptionsButton Section;
@@ -21,6 +23,10 @@
 
 		readonly List<Row> _rows = new List<Row>();
 		OptionsButton _section;
+
+		// Optional page actions stay visible while the settings scroll.
+		public Panel Footer { get; protected set; }
+		public virtual bool ConfirmClose() { return true; }
 
 		protected static int Px(int n) { return OptionsStyle.Px(n); }
 
@@ -97,9 +103,35 @@
 			AddRow(Caption(label), value, width);
 		}
 
+		protected void AddExecutableRow(string label, TextBox field)
+		{
+			AddRow(label, field, -192);
+			var browse = new Button { Name = field.Name + "Browse", Text = "Browse…",
+				AccessibleName = "Browse for an executable", TabIndex = Controls.Count };
+			_rows[_rows.Count - 1].Browse = browse;
+			Controls.Add(browse);
+			browse.Click += delegate
+			{
+				using (var dialog = new OpenFileDialog { Title = "Choose an application",
+					Filter = "Applications (*.exe)|*.exe", DefaultExt = "exe", RestoreDirectory = true })
+				{
+					if (dialog.ShowDialog(FindForm()) != DialogResult.OK) return;
+					if (!dialog.SafeFileName.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+					{
+						MessageBox.Show(FindForm(), "Select a Windows executable (.exe).", dialog.Title);
+						return;
+					}
+					field.Text = dialog.SafeFileName;
+					field.Focus();
+					field.SelectAll();
+				}
+			};
+		}
+
 		protected void AddRow(Control main, Control value = null, int width = 0, int height = 42)
 		{
-			_rows.Add(new Row { Main = main, Value = value, Height = Px(height), ValueWidth = Px(width), Section = _section });
+			var row = new Row { Main = main, Value = value, Height = Px(height), ValueWidth = Px(width), Section = _section };
+			_rows.Add(row);
 			main.TabIndex = Controls.Count;
 			Controls.Add(main);
 			if (value != null)
@@ -107,6 +139,18 @@
 				if (value.AccessibleName == null) value.AccessibleName = main.Text;
 				value.TabIndex = Controls.Count;
 				Controls.Add(value);
+			}
+			if (main is OptionSwitch)
+			{
+				// Only the track is a check box. The caption and gap cannot take
+				// mouse capture, while keyboard and accessibility actions stay native.
+				row.SwitchLabel = Caption(main.Text);
+				row.SwitchLabel.AutoEllipsis = true;
+				row.SwitchLabel.Enabled = main.Enabled;
+				main.EnabledChanged += delegate { row.SwitchLabel.Enabled = main.Enabled; };
+				main.AccessibleName = main.Text;
+				main.Text = "";
+				Controls.Add(row.SwitchLabel);
 			}
 		}
 
@@ -138,7 +182,9 @@
 			{
 				bool visible = row.Section == null || row.Section.Selected;
 				row.Main.Visible = visible;
+				if (row.SwitchLabel != null) row.SwitchLabel.Visible = visible;
 				if (row.Value != null) row.Value.Visible = visible;
+				if (row.Browse != null) row.Browse.Visible = visible;
 				if (!visible) continue;
 				int inset = row.Section == null ? Px(2) : Px(14);
 				int right = ClientSize.Width - inset;
@@ -146,10 +192,17 @@
 				if (row.Value != null)
 				{
 					int width = row.ValueWidth < 0 ? right + row.ValueWidth : row.ValueWidth;
-					Place(row.Value, right - width, y, width, row.Height);
+					if (row.Browse != null) Place(row.Browse, right - Px(98), y, Px(98), row.Height);
+					Place(row.Value, right - width, y, width - (row.Browse == null ? 0 : Px(106)), row.Height);
 					mainRight -= width + Px(12);
 				}
-				Place(row.Main, inset, y, mainRight - inset, row.Height);
+				if (row.SwitchLabel == null) Place(row.Main, inset, y, mainRight - inset, row.Height);
+				else
+				{
+					int w = Px(38), h = Px(20), left = mainRight - w - 2;
+					row.Main.SetBounds(left, y + (row.Height - h) / 2, w, h);
+					Place(row.SwitchLabel, inset, y, left - inset - Px(4), row.Height);
+				}
 				y += row.Height;
 			}
 			if (Height != y) Height = y;
@@ -161,6 +214,7 @@
 			if (control is Button) h = height - Px(10);
 			if (control is TextBoxBase || control is NumericUpDown || control is ComboBox || control is ScrollBar)
 				h = control.PreferredSize.Height;
+			if (control is CheckBox) width = Math.Min(width, control.PreferredSize.Width);
 			if (control is HotKeyPanel) h = Px(31);
 			control.SetBounds(x, y + (height - h) / 2, Math.Max(1, width), h);
 		}
@@ -172,6 +226,7 @@
 		public OptionSwitch()
 		{
 			AutoSize = false;
+			CheckAlign = ContentAlignment.MiddleCenter;
 			Cursor = Cursors.Hand;
 			DoubleBuffered = true;
 			FlatStyle = FlatStyle.Flat;
@@ -185,19 +240,14 @@
 				base.OnPaint(e);
 				return;
 			}
-			int h = OptionsStyle.Px(20);
-			int w = OptionsStyle.Px(38);
-			int x = Width - w - 2;
-			int y = (Height - h) / 2;
+			int h = Height;
+			int w = Width;
 			int gap = OptionsStyle.Px(3);
 			var graphics = e.Graphics;
 			graphics.SmoothingMode = SmoothingMode.AntiAlias;
-			TextRenderer.DrawText(graphics, Text, Font, new Rectangle(0, 0, x - gap, Height),
-				Enabled ? OptionsStyle.Ink : OptionsStyle.Muted, TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine |
-				TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis);
 			Color track = Checked ? OptionsStyle.Accent : Color.FromArgb(115, 129, 149);
-			OptionsStyle.FillRound(graphics, new Rectangle(x, y, w, h), Enabled ? track : Color.LightGray, h / 2);
-			graphics.FillEllipse(Brushes.White, x + gap + (Checked ? w - h : 0), y + gap, h - 2 * gap, h - 2 * gap);
+			OptionsStyle.FillRound(graphics, ClientRectangle, Enabled ? track : Color.LightGray, h / 2);
+			graphics.FillEllipse(Brushes.White, gap + (Checked ? w - h : 0), gap, h - 2 * gap, h - 2 * gap);
 			if (Focused && ShowFocusCues) ControlPaint.DrawFocusRectangle(graphics, ClientRectangle);
 		}
 	}

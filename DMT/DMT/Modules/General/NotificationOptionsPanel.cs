@@ -10,7 +10,7 @@ namespace DMT.Modules.General
 		readonly ComboBox _default = Choice("defaultMonitor");
 		readonly ComboBox _fallback = Choice("appMonitor");
 		readonly ComboBox _sender = new ComboBox { Name = "sender", MaxLength = 200 };
-		readonly TextBox _process = new TextBox { Name = "processName", MaxLength = 200 };
+		readonly TextBox _process = new TextBox { Name = "processName", MaxLength = 255 };
 		readonly Button _save = new Button { Name = "saveRule", Text = "Save app default" };
 		readonly Button _remove = new Button { Name = "removeRule", Text = "Remove" };
 		readonly Label _status = Caption("");
@@ -38,7 +38,7 @@ namespace DMT.Modules.General
 				AddRow("App name", _sender, -192);
 				Hint("Pick a recent sender or type the name shown on its notification.", 28);
 				AddRow("Monitor", _fallback, -192);
-				AddRow("Executable (optional)", _process, -192);
+				AddExecutableRow("Executable (optional)", _process);
 				Hint("Enter the .exe name if DMT can’t match the window automatically.", 28);
 				AddRow(_save, _remove, 115);
 			});

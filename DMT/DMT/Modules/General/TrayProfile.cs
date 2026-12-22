@@ -10,6 +10,7 @@ namespace DMT.Modules.General
 		public string Key;
 		public string Name;
 		public bool Pinned;
+		public bool Shortcut;
 	}
 
 	// Null inherits the native arrangement for new apps. Explicit rules always

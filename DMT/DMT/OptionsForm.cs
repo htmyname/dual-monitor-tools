@@ -105,7 +105,7 @@ namespace DMT
 			var line = new Panel { Height = 1, Width = width, Left = left, Top = ClientSize.Height - Px(64),
 				BackColor = OptionsStyle.Rule, Anchor = AnchorStyles.Left | AnchorStyles.Right | AnchorStyles.Bottom };
 			Controls.Add(line);
-			var close = new OptionsButton("Close", ButtonKind.Primary) { Name = "buttonClose", TabIndex = 3, DialogResult = DialogResult.OK };
+			var close = new OptionsButton("Close", ButtonKind.Primary) { Name = "buttonClose", TabIndex = 4, DialogResult = DialogResult.OK };
 			close.SetBounds(left + width - Px(96), ClientSize.Height - Px(50), Px(96), Px(34));
 			close.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
 			Controls.Add(close);
@@ -174,11 +174,30 @@ namespace DMT
 			var panel = page.OptionPanel;
 			if (_current == panel) return;
 			_content.SuspendLayout();
-			if (_current != null) _current.Hide();
+			if (_current != null)
+			{
+				_current.Hide();
+				var previous = _current as SettingsPage;
+				if (previous != null && previous.Footer != null) previous.Footer.Hide();
+			}
 			_content.AutoScrollPosition = Point.Empty;
 			_content.Top = _module.Nodes.Count > 1 ? Px(130) : Px(78);
 			_content.Height = ClientSize.Height - _content.Top - Px(73);
 			_current = panel;
+			var settings = panel as SettingsPage;
+			if (settings != null && settings.Footer != null)
+			{
+				var footer = settings.Footer;
+				if (footer.Parent == null)
+				{
+					footer.SetBounds(_content.Left, ClientSize.Height - Px(50), _content.Width - Px(106), Px(34));
+					footer.Anchor = AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
+					footer.TabIndex = 3;
+					OptionsStyle.StyleControls(footer);
+					Controls.Add(footer);
+				}
+				footer.Show();
+			}
 			if (panel.Parent == null)
 			{
 				panel.Visible = false;
@@ -194,6 +213,13 @@ namespace DMT
 			SizePage();
 			panel.Show();
 			_content.ResumeLayout(true);
+		}
+
+		protected override void OnFormClosing(FormClosingEventArgs e)
+		{
+			base.OnFormClosing(e);
+			if (!e.Cancel && (e.CloseReason == CloseReason.UserClosing || e.CloseReason == CloseReason.None))
+				e.Cancel = _content.Controls.OfType<SettingsPage>().Any(page => !page.ConfirmClose());
 		}
 
 		void SizePage()

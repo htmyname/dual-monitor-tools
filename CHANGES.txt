@@ -5,6 +5,68 @@ Modified by htmyname on 2026-12-22 and distributed under the GNU GPL v3.
 Fork: https://github.com/htmyname/dual-monitor-tools
 Original project: https://dualmonitortool.sourceforge.net/
 
+Changes in version 2.13.13 (independent fork)
+--------------------------------------------
+
+Keep a temporary shortcut in the hidden icons menu when a known tray
+application withdraws its icon under Windows default. Apply display
+rules independently. Prefer native icons during a handover and update
+secondary icon lists in place.
+
+Align the visible bottom edge of snapped windows with resized taskbars.
+Preserve the other edges and leave floating windows alone.
+
+Changes in version 2.13.12 (independent fork)
+--------------------------------------------
+
+Guided visual calibration accounts for height offsets and asks for
+confirmation before accepting equal pixel counts. Older 100% matches
+need verification. Notifications and Persistent tray icons now include
+an executable picker.
+
+Always visible can show a temporary window shortcut while a running app
+withdraws its tray icon. Refresh monitor rules when the window is shown
+or hidden, including when the original icon reuses its identifier.
+
+Changes in version 2.13.11 (independent fork)
+--------------------------------------------
+
+Preview taskbar edits across displays and save them together without
+switching sizing off. Reapply sizes retries the saved layout. The page
+shows the current taskbar height and compares visual and physical ratios.
+Copying a physical profile keeps the selected mode even when an older
+visual calibration exists. Visual calibration can start from the physical
+estimate when the secondary display has a known diagonal.
+
+Changes in version 2.13.10 (independent fork)
+--------------------------------------------
+
+Added Reset all taskbar settings under General > Taskbar. The reset
+turns off sizing and clears all stored profiles and calibrations,
+including those for disconnected displays. Tray rules are preserved.
+
+Changes in version 2.13.9 (independent fork)
+-------------------------------------------
+
+Temporarily bypass DMT cursor restrictions during visual calibration.
+Restore the active mode on the display under the pointer when the
+calibration window closes, including when the comparison is cancelled.
+
+Changes in version 2.13.8 (independent fork)
+-------------------------------------------
+
+Added visual calibration for matching taskbar, app icon and notification
+area sizes across displays with unreliable physical size information.
+Settings switches now respond only on the switch itself.
+
+Changes in version 2.13.7 (independent fork)
+-------------------------------------------
+
+Added persistent tray icon preferences by executable on Windows 11 x64.
+Rules follow native notification registrations and Explorer restarts.
+Windows retains ownership of icons and context menus. Disabling the
+feature or exiting normally restores the saved promotion preferences.
+
 Changes in version 2.13.6 (independent fork)
 -------------------------------------------
 

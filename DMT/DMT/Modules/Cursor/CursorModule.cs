@@ -558,6 +558,7 @@ namespace DMT.Modules.Cursor
 			UpdatePrimaryGroupFromSetting();
 
 			_cursorHooks.Start();
+			_appForm.CalibrationChanged += _cursorHooks.SetCalibrationActive;
 			InitCursorMode(DefaultCursorMode);
 		}
 
@@ -567,6 +568,7 @@ namespace DMT.Modules.Cursor
 		public override void Terminate()
 		{
 			// This will release the hooks if they are hooked
+			_appForm.CalibrationChanged -= _cursorHooks.SetCalibrationActive;
 			_cursorHooks.Terminate();
 
 			CurCursorType = CursorType.Free;
@@ -600,7 +602,8 @@ namespace DMT.Modules.Cursor
 				return;
 			}
 
-			System.Windows.Forms.Cursor.Position = pt;
+			// A barrier correction may have been queued just before the dialog opened.
+			if (!_cursorHooks.CalibrationActive) System.Windows.Forms.Cursor.Position = pt;
 		}
 
 		public Point GetCursorPosition()

@@ -1,4 +1,4 @@
-Dual Monitor Tools v2.13.6 (independent fork)
+Dual Monitor Tools v2.13.13 (independent fork)
 ------------------------
 
 Independent fork of Dual Monitor Tools 2.13 by Gerald Evans and contributors.
@@ -21,12 +21,31 @@ General - Use Notifications to move Windows banners to the sending
 
         General > Taskbar previews per-display sizes for the taskbar,
         buttons, icons and notification area on Windows 11 x64. Match
-        primary uses display density and Windows scaling. Use actual
-        diagonal (inches) to correct panel dimensions. Choose Adjust
-        sizes for manual control. Sizing is experimental and off by
-        default. Only visible bottom-docked taskbars are supported.
-        DMT temporarily adjusts the work area and maximized windows
+        primary uses display density and Windows scaling. Choose
+        Calibrate visually to align two pairs of edges at the bezel.
+        DMT calculates the size ratio without requiring panel dimensions.
+        An exact 100% match requires explicit confirmation.
+        Copy the selected profile to other secondary displays as needed.
+        Save changes stores all pending edits and applies them when
+        sizing is enabled. Reapply sizes retries the saved profiles.
+        The cursor moves freely during calibration, even with monitor
+        lock enabled. Sizing is experimental and off by default.
+        Only visible bottom-docked taskbars are supported.
+        DMT adjusts the work area, maximized windows and bottom tiles
         on each affected display. Turn sizing off to restore them.
+        Reset all taskbar settings clears size profiles and calibration
+        data for all displays. Tray rules and cursor settings are kept.
+
+        General > Tray > Persistent tray icons sets each application's
+        Windows visibility preference. Always visible pins to the primary
+        tray. Always hidden puts icons in the overflow menu. Windows
+        default restores the previous preference. This feature works
+        independently of the optional Explorer extension.
+        If a visible application removes its registered icon, DMT can
+        keep a shortcut under the hidden icons arrow with Windows
+        default. Choose individual displays in Tray. The original menu
+        returns with the native icon. Browse selects an executable by
+        name in both Persistent tray icons and Notifications.
 
         General > Tray controls the native tray on Windows 11 x64.
         Select an app on each monitor where it should be visible.

@@ -42,6 +42,7 @@ namespace DMT.Modules.Cursor
 
 		bool _freeMovementKeyPressed;
 		bool _freeMovementButtonPressed;
+		volatile bool _calibrationActive;
 		readonly PrimaryReturnDelay _primaryReturnDelay = new PrimaryReturnDelay(Stopwatch.GetTimestamp);
 
 		// Win32 low level mouse hook
@@ -127,6 +128,21 @@ namespace DMT.Modules.Cursor
 		public bool AreBarriersNeeded()
 		{
 			return IsMouseHookRequired();
+		}
+
+		public bool CalibrationActive { get { return _calibrationActive; } }
+
+		public void SetCalibrationActive(bool active)
+		{
+			// Serialize both transitions with mouse events. On exit the pointer can
+			// be on any display, including one outside the primary working area.
+			if (_hooksThreadControl.InvokeRequired)
+			{
+				_hooksThreadControl.Invoke(new Action<bool>(SetCalibrationActive), active);
+				return;
+			}
+			_calibrationActive = active;
+			if (!active) ReBuildBarriers(resetReturnDelay: true);
 		}
 
 		/// <summary>
@@ -616,6 +632,11 @@ namespace DMT.Modules.Cursor
 						}
 					}
 				}
+
+				// Keep tracking button releases, but bypass even the explicit monitor
+				// lock and dead-space jumps while the user aligns the two squares.
+				if (_calibrationActive)
+					return NativeMethods.CallNextHookEx(llMouseHook, nCode, wParam, lParam);
 
 				bool useBarrier = true;
 

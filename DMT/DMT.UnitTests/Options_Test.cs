@@ -111,6 +111,28 @@ namespace DMT.UnitTests
 		}
 
 		[Test]
+		public void SwitchOnlyOccupiesItsVisibleTrackAcrossWidths()
+		{
+			using (var page = new TestPage())
+			{
+				page.Controls.OfType<OptionsButton>().Single().PerformClick();
+				foreach (int width in new[] { 600, 900, 555 })
+				{
+					page.Width = OptionsStyle.Px(width);
+					var toggle = page.Option;
+					int y = toggle.Top + toggle.Height / 2;
+					Assert.AreNotSame(toggle, page.GetChildAtPoint(new Point(OptionsStyle.Px(28), y)), "label");
+					Assert.AreNotSame(toggle, page.GetChildAtPoint(new Point(page.Width / 2, y)), "empty row");
+					Assert.AreSame(toggle, page.GetChildAtPoint(new Point(toggle.Right - toggle.Width / 2, y)));
+					Assert.LessOrEqual(toggle.Width, OptionsStyle.Px(38));
+					Assert.LessOrEqual(toggle.Height, OptionsStyle.Px(20));
+					Assert.AreEqual("An option", toggle.AccessibleName);
+					Assert.IsTrue(toggle.TabStop);
+				}
+			}
+		}
+
+		[Test]
 		public void CollapsingHidesBothControlsAndRetainsEditedValues()
 		{
 			using (var page = new TestPage())

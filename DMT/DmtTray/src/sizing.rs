@@ -467,7 +467,7 @@ impl Drop for Dock {
 
 // SPI_SETWORKAREA applies to the monitor containing the rectangle. Do not
 // persist it or broadcast WM_SETTINGCHANGE, which resets Explorer's bars.
-// Only already-maximized windows filling the old work area need a resize.
+// Resize maximized windows and bottom tiles already touching the old edge.
 fn set_work_area(before: RECT, mut after: RECT) -> Result<()> {
     use windows::Win32::{Foundation::LPARAM, UI::WindowsAndMessaging::*};
     unsafe {
@@ -479,7 +479,7 @@ fn set_work_area(before: RECT, mut after: RECT) -> Result<()> {
         )?;
         let change = (before, after);
         EnumWindows(
-            Some(fit_maximized),
+            Some(fit_work_area),
             LPARAM(std::ptr::from_ref(&change) as isize),
         )?;
     }
@@ -493,14 +493,27 @@ fn fills_work_area(frame: RECT, work: RECT) -> bool {
         && frame.bottom.abs_diff(work.bottom) <= 1
 }
 
-unsafe extern "system" fn fit_maximized(
+fn bottom_tile(frame: RECT, work: RECT) -> bool {
+    frame.left >= work.left - 1
+        && frame.right <= work.right + 1
+        && frame.left < frame.right
+        && frame.top >= work.top - 1
+        && frame.top < frame.bottom
+        && frame.bottom.abs_diff(work.bottom) <= 1
+}
+
+unsafe extern "system" fn fit_work_area(
     hwnd: HWND,
     param: windows::Win32::Foundation::LPARAM,
 ) -> BOOL {
     use windows::Win32::{Graphics::Dwm::*, UI::WindowsAndMessaging::*};
     // EnumWindows calls synchronously while the stack pair is alive.
     let (before, after) = *(param.0 as *const (RECT, RECT));
-    if IsZoomed(hwnd).as_bool() && IsWindowVisible(hwnd).as_bool() {
+    let maximized = IsZoomed(hwnd).as_bool();
+    if IsWindowVisible(hwnd).as_bool()
+        && !IsIconic(hwnd).as_bool()
+        && (maximized || IsWindowArranged(hwnd).as_bool())
+    {
         let mut frame = RECT::default();
         let mut raw = RECT::default();
         if DwmGetWindowAttribute(
@@ -510,7 +523,12 @@ unsafe extern "system" fn fit_maximized(
             std::mem::size_of::<RECT>() as u32,
         )
         .is_ok()
-            && fills_work_area(frame, before)
+            && (if maximized {
+                fills_work_area(frame, before)
+            } else {
+                bottom_tile(frame, before)
+            })
+            && after.bottom > frame.top
             && GetWindowRect(hwnd, &mut raw).is_ok()
         {
             let _ = SetWindowPos(
@@ -519,7 +537,7 @@ unsafe extern "system" fn fit_maximized(
                 0,
                 0,
                 raw.right - raw.left,
-                raw.bottom - raw.top + after.bottom - before.bottom,
+                raw.bottom - raw.top + after.bottom - frame.bottom,
                 SWP_NOMOVE | SWP_NOACTIVATE | SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_ASYNCWINDOWPOS,
             );
         }
@@ -735,6 +753,50 @@ mod tests {
     }
 
     #[test]
+    fn snapped_bottom_tiles_follow_changes_in_both_directions() {
+        let old = RECT {
+            left: -2560,
+            right: 0,
+            top: 0,
+            bottom: 1368,
+        };
+        let new = RECT {
+            bottom: 1371,
+            ..old
+        };
+        let half = RECT {
+            right: -1280,
+            ..old
+        };
+        let lower = RECT { top: 684, ..half };
+        assert!(bottom_tile(half, old));
+        assert!(bottom_tile(lower, old));
+        assert!(bottom_tile(
+            RECT {
+                bottom: 1371,
+                ..lower
+            },
+            new
+        ));
+        assert!(!bottom_tile(
+            RECT {
+                bottom: 684,
+                ..half
+            },
+            old
+        ));
+        assert!(!bottom_tile(
+            RECT {
+                left: 0,
+                right: 1280,
+                ..old
+            },
+            old
+        ));
+        assert!(!bottom_tile(half, new));
+    }
+
+    #[test]
     fn resize_and_restore_only_the_hidden_test_window() -> Result<()> {
         use windows::Win32::UI::WindowsAndMessaging::{CreateWindowExW, DestroyWindow, WS_POPUP};
         let window = unsafe {
@@ -813,6 +875,28 @@ mod tests {
         }
         let manager = WindowsXamlManager::InitializeForCurrentThread()?;
         {
+            let target = ItemsControl::new()?;
+            let mut saved = Saved {
+                control: target.clone(),
+                source: IVectorView::<IInspectable>::from(Vec::new()).cast()?,
+                visibility: Visibility::Visible,
+                projection: None,
+            };
+            let first = IVectorView::<IInspectable>::from(Vec::new()).cast::<IInspectable>()?;
+            let second = IVectorView::<IInspectable>::from(Vec::new()).cast::<IInspectable>()?;
+            saved.update_secondary(&[first.clone(), second.clone()])?;
+            let source = target.ItemsSource()?;
+            assert_eq!(target.Items()?.Size()?, 2);
+            for _ in 0..100 {
+                saved.update_secondary(std::slice::from_ref(&second))?;
+                assert_eq!(target.Items()?.Size()?, 1);
+                assert_eq!(target.Items()?.GetAt(0)?, second);
+                saved.update_secondary(&[second.clone(), first.clone()])?;
+                saved.update_secondary(&[first.clone(), second.clone()])?;
+                assert_eq!(source, target.ItemsSource()?);
+                assert_eq!(target.Items()?.GetAt(0)?, first);
+                assert_eq!(target.Items()?.GetAt(1)?, second);
+            }
             let tray = Grid::new()?.cast::<FrameworkElement>()?;
             let button = Grid::new()?.cast::<FrameworkElement>()?;
             let icon = Grid::new()?.cast::<FrameworkElement>()?;

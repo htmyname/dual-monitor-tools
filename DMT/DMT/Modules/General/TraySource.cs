@@ -17,6 +17,7 @@ namespace DMT.Modules.General
 	{
 		public string App;
 		public string Hint;
+		public string InitialHint;
 		public Identifier Key;
 		public bool Promoted;
 
@@ -35,6 +36,13 @@ namespace DMT.Modules.General
 			bool found = Shell_NotifyIconGetRect(ref Key, out rect) == 0;
 			bounds = Rectangle.FromLTRB(rect.left, rect.top, rect.right, rect.bottom);
 			return found && bounds.Width > 0 && bounds.Height > 0;
+		}
+
+		public static bool Registered(Identifier key)
+		{
+			NativeMethods.RECT rect;
+			key.Size = Marshal.SizeOf(typeof(Identifier));
+			return Shell_NotifyIconGetRect(ref key, out rect) >= 0;
 		}
 
 		[DllImport("shell32.dll")]
@@ -83,7 +91,7 @@ namespace DMT.Modules.General
 			return new Rectangle((int)r.Left, (int)r.Top, (int)r.Width, (int)r.Height);
 		}
 
-		static Dictionary<string, List<IntPtr>> WindowsByApp()
+		internal static Dictionary<string, List<IntPtr>> WindowsByApp()
 		{
 			var apps = new Dictionary<string, List<IntPtr>>(StringComparer.OrdinalIgnoreCase);
 			var processes = new Dictionary<uint, string>();
@@ -117,7 +125,7 @@ namespace DMT.Modules.General
 						using (var key = root.OpenSubKey(entry))
 						{
 							if (key == null) continue;
-							string app = Path.GetFileName(key.GetValue("ExecutablePath") as string);
+							string app = PersistentTray.ApplicationName(key);
 							if (string.IsNullOrEmpty(app)) continue;
 							Registered.Add(app);
 							var icon = new TrayIcon { App = app };
@@ -142,10 +150,15 @@ namespace DMT.Modules.General
 								if (!found) continue;
 							}
 							if (!seen.Add(icon.Key)) continue;
-							icon.Hint = key.GetValue("InitialTooltip") as string;
+							bool shortcut = TrayShortcut.IsShortcut(icon.Key.Guid);
+							icon.Hint = icon.InitialHint = shortcut ? TrayShortcut.Prefix + app : key.GetValue("InitialTooltip") as string;
 							icon.Promoted = object.Equals(key.GetValue("IsPromoted"), 1);
-							var button = promoted.FirstOrDefault(b => Bounds(b).Contains(Center(bounds)));
-							if (button != null) icon.Hint = button.Current.Name;
+							if (!shortcut)
+							{
+								var button = promoted.FirstOrDefault(b => Bounds(b).Contains(Center(bounds)));
+								if (button != null && !button.Current.Name.StartsWith(TrayShortcut.Prefix, StringComparison.Ordinal))
+									icon.Hint = button.Current.Name;
+							}
 							Icons.Add(icon);
 						}
 					}
@@ -160,11 +173,23 @@ namespace DMT.Modules.General
 		// executable. Never store tooltip text in DmtSettings.xml.
 		public TrayApp Match(string label, bool pinned)
 		{
+			bool shortcut = label.StartsWith(TrayShortcut.Prefix, StringComparison.Ordinal);
+			if (shortcut)
+			{
+				string app = label.Substring(TrayShortcut.Prefix.Length);
+				if (PersistentTray.Valid(app) && (Registered.Contains(app) ||
+					TrayShortcut.OriginalApp(TrayShortcut.Identity(app), null) != null))
+					return new TrayApp { Name = app, Key = app, Pinned = pinned, Shortcut = true };
+			}
+			// A filtered primary may have a different button at the old coordinates.
 			var names = Icons.Where(i => !string.IsNullOrWhiteSpace(label) &&
-				(string.Equals(i.Hint, label, StringComparison.OrdinalIgnoreCase) ||
+				(string.Equals(i.InitialHint, label, StringComparison.OrdinalIgnoreCase) ||
 				 string.Equals(Path.GetFileNameWithoutExtension(i.App), label, StringComparison.OrdinalIgnoreCase)))
 				.Select(i => i.App).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-			if (names.Count == 1) return new TrayApp { Name = names[0], Key = names[0], Pinned = pinned };
+			if (names.Count != 1 && !string.IsNullOrWhiteSpace(label))
+				names = Icons.Where(i => string.Equals(i.Hint, label, StringComparison.OrdinalIgnoreCase))
+					.Select(i => i.App).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+			if (names.Count == 1) return new TrayApp { Name = names[0], Key = names[0], Pinned = pinned, Shortcut = shortcut };
 			string title = label.Split(new[] { " - ", " – ", " — ", ": " }, StringSplitOptions.None)[0].Trim();
 			if (title.Length > 65) title = title.Substring(0, 65);
 			if (title.Length == 0) title = "Unnamed icon";

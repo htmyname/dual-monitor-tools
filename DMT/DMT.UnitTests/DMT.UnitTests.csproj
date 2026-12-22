@@ -49,6 +49,7 @@
     <Compile Include="Modules\Cursor\PrimaryReturnDelay_Test.cs" />
     <Compile Include="NotificationPlacement_Test.cs" />
     <Compile Include="TrayProfile_Test.cs" />
+    <Compile Include="PersistentTray_Test.cs" />
     <Compile Include="TaskbarSizing_Test.cs" />
     <Compile Include="Options_Test.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />

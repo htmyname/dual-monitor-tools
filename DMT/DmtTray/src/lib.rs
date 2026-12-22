@@ -408,6 +408,44 @@ struct Saved {
     control: ItemsControl,
     source: IInspectable,
     visibility: Visibility,
+    projection: Option<ItemsControl>,
+}
+
+impl Saved {
+    // Keep a private, observable list for each secondary. Replace only the
+    // changed models so XAML never unloads an unrelated notification button.
+    fn update_secondary(&mut self, selected: &[IInspectable]) -> Result<()> {
+        if self.projection.is_none() {
+            self.projection = Some(ItemsControl::new()?);
+        }
+        let list = self.projection.as_ref().unwrap().Items()?;
+        let mut current = (0..list.Size()?)
+            .map(|i| list.GetAt(i))
+            .collect::<Result<Vec<_>>>()?;
+        if current != selected {
+            for i in (0..current.len()).rev() {
+                if !selected.contains(&current[i]) {
+                    list.RemoveAt(i as u32)?;
+                    current.remove(i);
+                }
+            }
+            for (i, model) in selected.iter().enumerate() {
+                if current.get(i) == Some(model) {
+                    continue;
+                }
+                if let Some(old) = current.iter().position(|m| m == model) {
+                    list.RemoveAt(old as u32)?;
+                    current.remove(old);
+                }
+                list.InsertAt(i as u32, model)?;
+                current.insert(i, model.clone());
+            }
+        }
+        if self.control.ItemsSource().ok() != Some(list.cast::<IInspectable>()?) {
+            self.control.SetItemsSource(&list)?;
+        }
+        Ok(())
+    }
 }
 
 impl Ui {
@@ -424,7 +462,12 @@ impl Ui {
         self.entries.clear();
     }
     fn snapshot(&mut self, include_tray: bool) -> Result<String> {
-        self.restore_tray();
+        // Keep secondary taskbars and quick settings mounted during discovery.
+        // Only disabling tray customization should restore every original list.
+        if !include_tray {
+            self.restore_tray();
+        }
+        self.entries.clear();
         self.areas
             .retain(|h, c| !window_class(*h).is_empty() && c.IsLoaded().unwrap_or(false));
         let mut rows = String::new();
@@ -434,6 +477,19 @@ impl Ui {
             .find(|(h, _)| window_class(**h) == "Shell_TrayWnd")
             .map(|(_, area)| area)
             .ok_or(Error::from(E_POINTER))?;
+        // Read the primary's original models and put its filtered view back
+        // within this dispatcher turn, before the pipe round trip.
+        let filtered = if let Some(saved) = self.saved.iter().find(|s| s.control == *main) {
+            let current = main.ItemsSource()?;
+            if current != saved.source {
+                main.SetItemsSource(&saved.source)?;
+                Some(current)
+            } else {
+                None
+            }
+        } else {
+            None
+        };
         main.UpdateLayout()?;
         let icons = include_tray
             .then(|| icon_views(main))
@@ -464,6 +520,10 @@ impl Ui {
             rows.push('\n');
             self.entries.push(Entry { model, promoted });
         }
+        if let Some(source) = filtered {
+            main.SetItemsSource(&source)?;
+            main.UpdateLayout()?;
+        }
         for h in self.areas.keys() {
             rows.push_str(&format!("B\t{h}\n"));
         }
@@ -476,6 +536,7 @@ impl Ui {
                 control: c.clone(),
                 source: c.ItemsSource()?,
                 visibility: c.Visibility()?,
+                projection: None,
             });
         }
         Ok(())
@@ -534,13 +595,28 @@ impl Ui {
                     .iter()
                     .zip(&rule.icons)
                     .filter(|(_, show)| **show)
-                    .map(|(item, _)| Some(item.model.clone()))
+                    .map(|(item, _)| item.model.clone())
                     .collect();
                 self.save(&c)?;
-                let vector = IVectorView::<IInspectable>::from(selected);
-                c.SetItemsSource(&vector)?;
+                if is_primary {
+                    let selected: Vec<_> = selected.into_iter().map(Some).collect();
+                    if !same_view(&c.ItemsSource()?, &selected) {
+                        c.SetItemsSource(&IVectorView::<IInspectable>::from(selected))?;
+                    }
+                } else {
+                    self.saved
+                        .iter_mut()
+                        .find(|s| s.control == c)
+                        .ok_or(Error::from(E_POINTER))?
+                        .update_secondary(&selected)?;
+                }
             } else if let Some(prior) = prior {
-                c.SetItemsSource(&prior)?;
+                if c.ItemsSource()? != prior {
+                    c.SetItemsSource(&prior)?;
+                }
+                if let Some(saved) = self.saved.iter_mut().find(|s| s.control == c) {
+                    saved.projection = None;
+                }
             }
             if let Some(quick) = self.quick.get(&rule.window).cloned() {
                 if let Some(source) = quick_source.as_ref() {
@@ -587,6 +663,16 @@ impl Ui {
         }
         Ok(complete && applied == rules.len())
     }
+}
+
+fn same_view(source: &IInspectable, expected: &[Option<IInspectable>]) -> bool {
+    let Ok(items) = source.cast::<IVectorView<IInspectable>>() else {
+        return false;
+    };
+    items.Size().ok() == Some(expected.len() as u32)
+        && expected.iter().enumerate().all(|(i, model)| {
+            model.is_some() && items.GetAt(i as u32).ok().as_ref() == model.as_ref()
+        })
 }
 
 struct Panel {
@@ -693,6 +779,26 @@ fn run(d: &Dispatcher, pipe: std::fs::File) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::Panel;
+
+    #[test]
+    fn refresh_preserves_the_view_until_a_model_changes() {
+        use super::{same_view, IInspectable, IVectorView, Interface};
+        let model = || {
+            IVectorView::<IInspectable>::from(Vec::new())
+                .cast::<IInspectable>()
+                .unwrap()
+        };
+        let first = Some(model());
+        let second = Some(model());
+        let icons = vec![first.clone(), second.clone()];
+        let view = IVectorView::<IInspectable>::from(icons.clone())
+            .cast::<IInspectable>()
+            .unwrap();
+        assert!(same_view(&view, &icons));
+        assert!(!same_view(&view, &[second.clone(), first.clone()]));
+        assert!(!same_view(&view, &[first.clone(), Some(model())]));
+        assert!(!same_view(&view, &[first]));
+    }
 
     #[test]
     fn the_same_shell_can_never_claim_diagnostics_twice() {

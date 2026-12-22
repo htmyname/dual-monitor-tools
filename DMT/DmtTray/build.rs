@@ -13,6 +13,7 @@ fn main() {
         "--filter",
         "Windows.UI.Xaml.FrameworkElement",
         "Windows.UI.Xaml.Controls.ItemsControl",
+        "Windows.UI.Xaml.Controls.ItemCollection",
         "Windows.UI.Xaml.Media.VisualTreeHelper",
         "Windows.UI.Xaml.Automation.AutomationProperties",
         "Windows.UI.Xaml.Hosting.DesktopWindowXamlSource",
@@ -40,4 +41,14 @@ fn main() {
         "--no-toml",
     ];
     let _ = windows_bindgen::bindgen(args);
+    // Bindgen 0.66 maps all Foundation.Collections interfaces to windows-collections.
+    // The observable vector used by XAML ItemCollection lives in windows instead.
+    let mut bindings = std::fs::read_to_string(&output).unwrap();
+    for name in ["IObservableVector", "VectorChangedEventHandler"] {
+        bindings = bindings.replace(
+            &format!("windows_collections::{name}"),
+            &format!("windows::Foundation::Collections::{name}"),
+        );
+    }
+    std::fs::write(output, bindings).unwrap();
 }

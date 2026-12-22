@@ -48,6 +48,7 @@ namespace DMT
 		Controller _controller = null;
 		readonly uint _taskbarMessage = NativeMethods.RegisterWindowMessage("TaskbarCreated");
 		internal event Action TaskbarCreated;
+		internal event Action<bool> CalibrationChanged;
 		OptionsForm _optionsForm = null;
 		AboutForm _aboutForm = null;
 
@@ -125,6 +126,19 @@ namespace DMT
 			notifyIcon.BalloonTipText = AppStrings.FirstRunText;
 			notifyIcon.BalloonTipIcon = ToolTipIcon.Info;
 			notifyIcon.ShowBalloonTip(5 * 1000);
+		}
+
+		internal DialogResult ShowCalibration(Form dialog, IWin32Window owner)
+		{
+			try
+			{
+				if (CalibrationChanged != null) CalibrationChanged(true);
+				return dialog.ShowDialog(owner);
+			}
+			finally
+			{
+				if (CalibrationChanged != null) CalibrationChanged(false);
+			}
 		}
 
 		public void ShowTestNotification()

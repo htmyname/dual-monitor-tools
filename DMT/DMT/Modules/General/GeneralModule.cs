@@ -370,7 +370,7 @@ namespace DMT.Modules.General
 			if (_tray != null)
 			{
 				options.Nodes.Add(new ModuleOptionNodeLeaf("Taskbar", () => TrackPanel(
-					new TaskbarOptionsPanel(_tray), panel => _taskbarPanel = panel)));
+					new TaskbarOptionsPanel(_tray, _appForm.ShowCalibration), panel => _taskbarPanel = panel)));
 				options.Nodes.Add(new ModuleOptionNodeLeaf("Tray", () => TrackPanel(
 					new TrayOptionsPanel(_tray), panel => _trayPanel = panel)));
 			}
