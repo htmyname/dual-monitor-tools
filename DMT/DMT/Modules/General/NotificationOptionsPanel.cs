@@ -8,11 +8,18 @@ namespace DMT.Modules.General
 	{
 		readonly NotificationPlacement _settings;
 		readonly ComboBox _default = Choice("defaultMonitor");
-		readonly ComboBox _fallback = Choice("appMonitor");
-		readonly ComboBox _sender = new ComboBox { Name = "sender", MaxLength = 200 };
-		readonly TextBox _process = new TextBox { Name = "processName", MaxLength = 255 };
-		readonly Button _save = new Button { Name = "saveRule", Text = "Save app default" };
-		readonly Button _remove = new Button { Name = "removeRule", Text = "Remove" };
+		readonly Panel _list = new Panel();
+		readonly DataGridView _rules = new DataGridView
+		{
+			Name = "savedApps", AccessibleName = "Saved notification apps",
+			AllowUserToAddRows = false, AllowUserToDeleteRows = false, AllowUserToResizeRows = false,
+			AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill, RowHeadersVisible = false,
+			ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize,
+			SelectionMode = DataGridViewSelectionMode.FullRowSelect, MultiSelect = false, ReadOnly = true
+		};
+		readonly Label _heading = Caption("App defaults");
+		readonly Label _empty = Caption("No saved apps. Add an app to choose its fallback monitor.");
+		NotificationRuleEditor _editor;
 		readonly Label _status = Caption("");
 		bool _refreshing;
 
@@ -32,16 +39,40 @@ namespace DMT.Modules.General
 				"Center", "Middle right", "Bottom left", "Bottom center", "Bottom right" });
 			position.SelectedIndex = settings.Position;
 			AddRow("Position", position, -192);
-			Disclosure("App defaults", delegate
+			_heading.Font = OptionsStyle.Heading;
+			var add = new Button { Name = "addRule", Text = "Add app…" };
+			add.Click += delegate { EditRule(null); };
+			AddRow(_heading, add, 115);
+			_rules.RowTemplate.Height = Px(26);
+			_rules.Columns.Add(Column("Application", 33));
+			_rules.Columns.Add(Column("Executable", 28));
+			_rules.Columns.Add(Column("Monitor", 39));
+			_rules.Columns.Add(new DataGridViewLinkColumn
 			{
-				Hint("Used when the app is hidden, minimized or window tracking is off.");
-				AddRow("App name", _sender, -192);
-				Hint("Pick a recent sender or type the name shown on its notification.", 28);
-				AddRow("Monitor", _fallback, -192);
-				AddExecutableRow("Executable (optional)", _process);
-				Hint("Enter the .exe name if DMT can’t match the window automatically.", 28);
-				AddRow(_save, _remove, 115);
+				Name = "editRule", HeaderText = "", AutoSizeMode = DataGridViewAutoSizeColumnMode.None,
+				Width = Px(72), Text = "Edit", UseColumnTextForLinkValue = true, TrackVisitedState = false,
+				LinkBehavior = LinkBehavior.HoverUnderline, LinkColor = OptionsStyle.Accent,
+				DefaultCellStyle = new DataGridViewCellStyle { Alignment = DataGridViewContentAlignment.MiddleCenter }
 			});
+			_rules.CellContentClick += delegate(object sender, DataGridViewCellEventArgs e)
+			{
+				if (e.ColumnIndex == _rules.Columns["editRule"].Index) EditRow(e.RowIndex);
+			};
+			_rules.CellDoubleClick += delegate(object sender, DataGridViewCellEventArgs e)
+			{
+				if (e.ColumnIndex != _rules.Columns["editRule"].Index) EditRow(e.RowIndex);
+			};
+			_rules.KeyDown += delegate(object sender, KeyEventArgs e)
+			{
+				if (e.KeyCode != Keys.Enter || _rules.CurrentRow == null) return;
+				e.SuppressKeyPress = true;
+				EditRow(_rules.CurrentRow.Index);
+			};
+			_empty.ForeColor = OptionsStyle.Muted;
+			_empty.TextAlign = System.Drawing.ContentAlignment.MiddleCenter;
+			_empty.Dock = _rules.Dock = DockStyle.Fill;
+			_list.Controls.AddRange(new Control[] { _empty, _rules });
+			AddRow(_list);
 
 			var horizontal = Number("horizontalMargin", 0, NotificationLayout.MaxMargin);
 			var vertical = Number("verticalMargin", 0, NotificationLayout.MaxMargin);
@@ -81,85 +112,91 @@ namespace DMT.Modules.General
 			follow.CheckedChanged += delegate { settings.Follow = follow.Checked; };
 			RefreshDisplays();
 			_default.SelectedIndexChanged += delegate { if (!_refreshing) settings.Target = Selected(_default); };
-			_sender.DropDown += delegate { RefreshSenders(); };
-			_sender.TextChanged += delegate { if (!_refreshing) LoadRule(); };
-			_fallback.SelectedIndexChanged += delegate { if (!_refreshing) UpdateButtons(); };
-			_process.TextChanged += delegate { if (!_refreshing) UpdateButtons(); };
-			_save.Click += delegate
+		}
+
+		static DataGridViewColumn Column(string title, int weight)
+		{
+			return new DataGridViewTextBoxColumn
 			{
-				settings.SaveRule(_sender.Text, _process.Text, Selected(_fallback));
-				LoadRule();
+				HeaderText = title, FillWeight = weight, SortMode = DataGridViewColumnSortMode.NotSortable
 			};
-			_remove.Click += delegate
+		}
+
+		void EditRow(int index)
+		{
+			if (index >= 0 && index < _rules.Rows.Count) EditRule((NotificationRule)_rules.Rows[index].Tag);
+		}
+
+		void EditRule(NotificationRule rule)
+		{
+			using (var editor = new NotificationRuleEditor(_settings, rule))
 			{
-				settings.SaveRule(_sender.Text, "", null);
-				_sender.Text = "";
-				LoadRule();
-			};
-			LoadRule();
+				_editor = editor;
+				try
+				{
+					if (editor.ShowDialog(FindForm()) == DialogResult.OK) ShowRules(editor.SavedName);
+				}
+				finally { _editor = null; }
+			}
 		}
 
-		void RefreshSenders()
+		void ShowRules(string selected)
 		{
-			_refreshing = true;
-			string text = _sender.Text;
-			_sender.BeginUpdate();
-			_sender.Items.Clear();
-			foreach (var rule in _settings.Rules) _sender.Items.Add(rule.Sender);
-			foreach (string name in _settings.Recent)
-				if (_settings.RuleFor(name) == null) _sender.Items.Add(name);
-			_sender.Text = text;
-			_sender.EndUpdate();
-			_refreshing = false;
-		}
-
-		void LoadRule()
-		{
-			var rule = _settings.RuleFor(_sender.Text.Trim());
-			_refreshing = true;
-			Fill(_fallback, rule == null ? NotificationPlacement.UseDefault : rule.Target);
-			_process.Text = rule == null ? "" : rule.ProcessName;
-			_refreshing = false;
-			UpdateButtons();
-		}
-
-		void UpdateButtons()
-		{
-			string sender = _sender.Text.Trim();
-			var rule = _settings.RuleFor(sender);
-			bool saved = rule != null && rule.Target == Selected(_fallback) && rule.ProcessName == _process.Text.Trim();
-			_save.Enabled = sender.Length > 0 && !saved;
-			_save.Text = saved ? "Saved" : "Save app default";
-			_remove.Enabled = rule != null;
+			_rules.Rows.Clear();
+			foreach (var rule in _settings.Rules)
+			{
+				string process = string.IsNullOrEmpty(rule.ProcessName) ? "Automatic" : rule.ProcessName;
+				var row = _rules.Rows[_rules.Rows.Add(rule.Sender, process, DisplayLabel(_settings, rule.Target))];
+				row.Tag = rule;
+				if (rule.Sender == selected) _rules.CurrentCell = row.Cells[0];
+			}
+			_heading.Text = "App defaults (" + _rules.Rows.Count + ")";
+			_empty.Visible = _rules.Rows.Count == 0;
+			_rules.Visible = _rules.Rows.Count != 0;
+			SetRowHeight(_list, _rules.Rows.Count == 0 ? 42 : 34 + 26 * Math.Min(_rules.Rows.Count, 6));
+			if (selected == null) _rules.ClearSelection();
 		}
 
 		public void RefreshDisplays()
 		{
 			_refreshing = true;
-			Fill(_default, _settings.Target);
-			Fill(_fallback, Selected(_fallback));
+			Fill(_default, _settings, _settings.Target, false);
 			_refreshing = false;
+			ShowRules(null);
+			if (_editor != null) _editor.RefreshDisplays();
 		}
 
-		static string Selected(ComboBox box)
+		internal static string Selected(ComboBox box)
 		{
-			var display = box.SelectedItem as NotificationPlacement.Display;
-			return display == null ? NotificationPlacement.Primary : display.Id;
+			return ((NotificationPlacement.Display)box.SelectedItem).Id;
 		}
 
-		void Fill(ComboBox box, string selected)
+		static string DisplayLabel(NotificationPlacement settings, string id)
+		{
+			switch (id)
+			{
+				case NotificationPlacement.UseDefault: return "Default monitor";
+				case NotificationPlacement.Primary: return "Primary monitor";
+				case NotificationPlacement.UnderCursor: return "Monitor under cursor";
+			}
+			foreach (var display in settings.Displays)
+				if (display.Id == id) return display.Label;
+			return "Disconnected monitor";
+		}
+
+		internal static void Fill(ComboBox box, NotificationPlacement settings, string selected, bool app)
 		{
 			box.BeginUpdate();
 			box.Items.Clear();
-			if (box == _fallback)
-				box.Items.Add(new NotificationPlacement.Display { Id = NotificationPlacement.UseDefault, Label = "Default monitor" });
-			box.Items.Add(new NotificationPlacement.Display { Id = NotificationPlacement.Primary, Label = "Primary monitor" });
-			box.Items.Add(new NotificationPlacement.Display { Id = NotificationPlacement.UnderCursor, Label = "Monitor under cursor" });
-			foreach (var display in _settings.Displays) box.Items.Add(display);
+			Action<string> add = id => box.Items.Add(new NotificationPlacement.Display { Id = id, Label = DisplayLabel(settings, id) });
+			if (app) add(NotificationPlacement.UseDefault);
+			add(NotificationPlacement.Primary);
+			add(NotificationPlacement.UnderCursor);
+			foreach (var display in settings.Displays) box.Items.Add(display);
 			foreach (NotificationPlacement.Display display in box.Items)
 				if (display.Id == selected) box.SelectedItem = display;
 			if (box.SelectedIndex == -1)
-				box.SelectedIndex = box.Items.Add(new NotificationPlacement.Display { Id = selected, Label = "Disconnected monitor" });
+				box.SelectedIndex = box.Items.Add(new NotificationPlacement.Display { Id = selected, Label = DisplayLabel(settings, selected) });
 			box.EndUpdate();
 		}
 	}

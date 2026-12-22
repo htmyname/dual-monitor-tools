@@ -5,6 +5,14 @@ Modified by htmyname on 2026-12-22 and distributed under the GNU GPL v3.
 Fork: https://github.com/htmyname/dual-monitor-tools
 Original project: https://dualmonitortool.sourceforge.net/
 
+Changes in version 2.13.15 (independent fork)
+--------------------------------------------
+
+List saved notification apps with their executables and fallback monitors.
+Edit or remove individual entries and keep disconnected display choices.
+Changing the sender name now preserves the other fields. Renaming an app
+updates its existing rule and prevents overwriting another app.
+
 Changes in version 2.13.14 (independent fork)
 --------------------------------------------
 

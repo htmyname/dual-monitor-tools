@@ -298,6 +298,7 @@
     <Compile Include="Library\Environment\AutoStart.cs" />
     <Compile Include="Modules\General\GeneralModule.cs" />
     <Compile Include="Modules\General\NotificationOptionsPanel.cs" />
+    <Compile Include="Modules\General\NotificationRuleEditor.cs" />
     <Compile Include="Modules\General\NotificationPlacement.cs" />
     <Compile Include="Modules\General\NotificationSender.cs" />
     <Compile Include="Modules\General\NotificationWatcher.cs" />

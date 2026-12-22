@@ -22,6 +22,7 @@ Modified by @htmyname on 2026-12-22. See the [change log](CHANGES.txt) for detai
 - **2.13.12** guides visual calibration, restores per-monitor icon rules after window changes and adds executable pickers.
 - **2.13.13** keeps temporary shortcuts available through the hidden icons menu, updates secondary trays in place and aligns snapped windows with resized taskbars.
 - **2.13.14** checks this fork's GitHub releases for updates and opens project help on GitHub.
+- **2.13.15** lists saved notification apps and lets you edit each app's name, executable and fallback monitor.
 
 ![Cursor settings with the primary area delay enabled](docs/cursor.png)
 
@@ -46,10 +47,12 @@ In Sticky or Locked mode, returning from another display starts a period of free
 In **General → Notifications**, enable **Move Windows notifications**. Choose one of nine positions and use **Margins** for additional spacing from the edges. Values are scaled for the target display. Click **Show test notification** to check your layout.
 
 1. **Follow the sending app’s window** uses the frontmost visible window DMT can match. Turn it off to use fixed destinations even while apps are open.
-2. **App defaults** assigns a monitor when the app is minimized, in the tray or unmatched. Choose a recent sender or type its exact display name. If it differs from the executable, enter the optional process name to help DMT match the window. Select **Save app default**.
+2. **App defaults** lists saved apps and their fallback monitors. Select **Add app…**, choose a recent sender or type the exact name shown on the notification, and choose a monitor. Use **Browse…** to specify the executable if DMT needs help matching the window. Select **Add app** to save. Use **Edit** on any row to change its settings or remove the rule.
 3. **Default monitor** starts on the primary monitor. You can choose another display or the monitor under the cursor. If a display is disconnected, DMT falls back to the next available choice, ending with the primary monitor.
 
-This optional feature uses Windows events and UI Automation. DMT reads the sender label, keeps the 12 most recent senders in memory and saves only explicit rules and preferences. Apps with identical labels share a rule. Windows may group simultaneous banners in one window, so they move together. Custom app pop-ups are outside its scope. Tested on Windows 11. Shell updates can affect detection. No Windhawk installation is required.
+DMT keeps saved rules in your profile across restarts and upgrades. A disconnected monitor stays assigned to the app until you change it. The 12 most recent senders are temporary suggestions in the app editor. Apps with identical sender names share a rule.
+
+This optional feature uses Windows events and UI Automation to read the sender label. Windows may group simultaneous banners in one window, so they move together. Custom app pop-ups are outside its scope. Tested on Windows 11. Shell updates can affect detection. No Windhawk installation is required.
 
 ## Taskbar sizes (Windows 11 x64, experimental)
 

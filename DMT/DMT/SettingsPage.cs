@@ -103,7 +103,7 @@
 			AddRow(Caption(label), value, width);
 		}
 
-		protected void AddExecutableRow(string label, TextBox field)
+		protected void AddExecutableRow(string label, TextBox field, Action<string> selected = null)
 		{
 			AddRow(label, field, -192);
 			var browse = new Button { Name = field.Name + "Browse", Text = "Browse…",
@@ -122,6 +122,7 @@
 						return;
 					}
 					field.Text = dialog.SafeFileName;
+					if (selected != null) selected(dialog.SafeFileName);
 					field.Focus();
 					field.SelectAll();
 				}
@@ -152,6 +153,14 @@
 				main.Text = "";
 				Controls.Add(row.SwitchLabel);
 			}
+		}
+
+		protected void SetRowHeight(Control main, int height)
+		{
+			var row = _rows.Find(item => item.Main == main);
+			if (row.Height == Px(height)) return;
+			row.Height = Px(height);
+			ArrangeRows();
 		}
 
 		protected void Disclosure(string title, Action addRows)

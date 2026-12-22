@@ -54,7 +54,7 @@ namespace DMT.Modules.General
 		readonly ILogger _logger;
 		readonly BoolSetting _follow;
 		readonly StringSetting _appDefaults;
-		readonly List<NotificationRule> _rules;
+		List<NotificationRule> _rules;
 		readonly List<string> _recent = new List<string>();
 		List<Display> _displays;
 
@@ -103,13 +103,37 @@ namespace DMT.Modules.General
 			return _rules.Find(rule => string.Equals(rule.Sender, sender, StringComparison.OrdinalIgnoreCase));
 		}
 
-		public void SaveRule(string sender, string process, string target)
+		public bool SaveRule(NotificationRule original, string sender, string process, string target)
 		{
 			sender = sender.Trim();
-			if (sender.Length == 0) return;
-			_rules.RemoveAll(rule => string.Equals(rule.Sender, sender, StringComparison.OrdinalIgnoreCase));
-			if (!string.IsNullOrEmpty(target)) _rules.Add(new NotificationRule(sender, process, target));
-			_appDefaults.Value = string.Join(";", _rules.ConvertAll(rule => rule.Encode()));
+			if (sender.Length == 0 || string.IsNullOrEmpty(target)) return false;
+			var existing = RuleFor(sender);
+			if (existing != null && existing != original) return false;
+
+			// A rename must replace its original row in a single settings write.
+			var next = new List<NotificationRule>(_rules);
+			var rule = new NotificationRule(sender, process, target);
+			if (original == null) next.Add(rule);
+			else
+			{
+				int index = next.IndexOf(original);
+				if (index < 0) return false;
+				next[index] = rule;
+			}
+			SaveRules(next);
+			return true;
+		}
+
+		public void RemoveRule(NotificationRule rule)
+		{
+			var next = new List<NotificationRule>(_rules);
+			if (next.Remove(rule)) SaveRules(next);
+		}
+
+		void SaveRules(List<NotificationRule> next)
+		{
+			_appDefaults.Value = string.Join(";", next.ConvertAll(rule => rule.Encode()));
+			_rules = next;
 		}
 
 		public int Position

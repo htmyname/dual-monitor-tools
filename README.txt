@@ -1,4 +1,4 @@
-Dual Monitor Tools v2.13.14 (independent fork)
+Dual Monitor Tools v2.13.15 (independent fork)
 ------------------------
 
 Independent fork of Dual Monitor Tools 2.13 by Gerald Evans and contributors.
@@ -16,8 +16,11 @@ DMT.exe is the main tool which will reside in the Windows Notification Area
 and contains the following modules:
 
 General - Use Notifications to move Windows banners to the sending
-        app's monitor or set a default monitor for each app. This
-        optional feature has been tested on Windows 11.
+        app's monitor or set a default monitor for each app. Under
+        App defaults, choose Add app to save a rule or Edit to change
+        or remove one. The list keeps each app's name, executable and
+        fallback monitor in your profile. Recent senders are temporary
+        suggestions. This feature has been tested on Windows 11.
 
         General > Taskbar previews per-display sizes for the taskbar,
         buttons, icons and notification area on Windows 11 x64. Match

@@ -65,6 +65,59 @@ namespace DMT.UnitTests
 			Assert.AreEqual(rule.Target, decoded.Target);
 		}
 
+		[Test]
+		public void EditingAnExistingProfileKeepsItsOtherAppsAndDisconnectedDisplays()
+		{
+			var profile = new TestSettings();
+			const string missing = @"\\?\DISPLAY#lost;1";
+			var offline = new NotificationRule("Chat", "Chat.exe", missing);
+			profile.SetSetting("Notifications", "AppDefaults", offline.Encode());
+			using (var placement = new NotificationPlacement(profile, null))
+			{
+				Assert.IsTrue(placement.SaveRule(null, "Music", "", NotificationPlacement.UnderCursor));
+				Assert.IsTrue(placement.SaveRule(placement.RuleFor("chat"), " Mail ", " Mail.exe ", missing));
+				Assert.AreEqual(2, profile.Saves);
+				placement.InvalidateDisplays();
+				placement.Enable(false);
+			}
+			using (var reopened = new NotificationPlacement(profile, null))
+			{
+				CollectionAssert.AreEqual(new[] { "Mail", "Music" }, reopened.Rules.Select(rule => rule.Sender));
+				Assert.AreEqual(missing, reopened.RuleFor("MAIL").Target);
+				Assert.AreEqual("Mail.exe", reopened.RuleFor("Mail").ProcessName);
+				Assert.AreEqual(NotificationPlacement.UnderCursor, reopened.RuleFor("Music").Target);
+				reopened.RemoveRule(reopened.RuleFor("Mail"));
+			}
+			using (var reopened = new NotificationPlacement(profile, null))
+				Assert.AreEqual("Music", reopened.Rules.Single().Sender);
+		}
+
+		[Test]
+		public void BlankNamesConflictsAndStaleEditsCannotOverwriteSavedApps()
+		{
+			var profile = new TestSettings();
+			using (var placement = new NotificationPlacement(profile, null))
+			{
+				const string target = NotificationPlacement.Primary;
+				Assert.IsTrue(placement.SaveRule(null, "Chat", "", target));
+				Assert.IsTrue(placement.SaveRule(null, "Mail", "", target));
+				var first = placement.RuleFor("Chat");
+				Assert.IsFalse(placement.SaveRule(first, "   ", "", target));
+				Assert.IsFalse(placement.SaveRule(first, " mail ", "", target));
+				Assert.IsFalse(placement.SaveRule(null, "CHAT", "", target));
+				Assert.IsTrue(placement.SaveRule(first, "CHAT", "Chat.exe", NotificationPlacement.UseDefault));
+				Assert.IsFalse(placement.SaveRule(first, "Stale", "", target));
+				placement.RemoveRule(first);
+				Assert.AreEqual(3, profile.Saves);
+			}
+			using (var reopened = new NotificationPlacement(profile, null))
+			{
+				Assert.AreEqual("Chat.exe", reopened.RuleFor("Chat").ProcessName);
+				Assert.AreEqual(NotificationPlacement.UseDefault, reopened.RuleFor("Chat").Target);
+				Assert.AreEqual(NotificationPlacement.Primary, reopened.RuleFor("Mail").Target);
+			}
+		}
+
 		[TestCase("My App", "", "my-app.exe", "", "", true)]
 		[TestCase("My App", "", "background.exe", "My App", "", true)]
 		[TestCase("My App", "", "background.exe", "", "My app", true)]

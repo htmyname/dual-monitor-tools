@@ -4,7 +4,6 @@ namespace DMT.UnitTests
 	using System;
 	using System.Collections.Generic;
 	using System.Linq;
-	using DMT.Library.Settings;
 	using DMT.Modules.General;
 	using Microsoft.Win32;
 	using NUnit.Framework;
@@ -12,36 +11,15 @@ namespace DMT.UnitTests
 	[TestFixture]
 	public class PersistentTray_Test
 	{
-		// The tests use an isolated registry subtree and an in-memory profile.
-		sealed class Settings : ISettingsService
-		{
-			readonly Dictionary<string, string> _values = new Dictionary<string, string>();
-			public int Saves;
-			public bool SettingExists(string m, string k) { return _values.ContainsKey(m + k); }
-			public string GetSetting(string m, string k) { return GetSettingAsString(m, k); }
-			public string GetSettingAsString(string m, string k, string d = "")
-			{
-				return SettingExists(m, k) ? _values[m + k] : d;
-			}
-			public bool GetSettingAsBool(string m, string k, bool d = false) { return bool.Parse(GetSettingAsString(m, k, d.ToString())); }
-			public int GetSettingAsInt(string m, string k, int d = 0) { throw new NotSupportedException(); }
-			public uint GetSettingAsUInt(string m, string k, uint d = 0) { throw new NotSupportedException(); }
-			public void SetSetting(string m, string k, string v) { _values[m + k] = v; }
-			public void SetSetting(string m, string k, bool v) { SetSetting(m, k, v.ToString()); }
-			public void SetSetting(string m, string k, int v) { throw new NotSupportedException(); }
-			public void SetSetting(string m, string k, uint v) { throw new NotSupportedException(); }
-			public void SaveSettings() { Saves++; }
-		}
-
 		string _path;
-		Settings _settings;
+		TestSettings _settings;
 		PersistentTray _tray;
 
 		[SetUp]
 		public void Setup()
 		{
 			_path = @"Software\DMT-Test-" + Guid.NewGuid().ToString("N");
-			_settings = new Settings();
+			_settings = new TestSettings();
 			_tray = new PersistentTray(_settings, _path);
 			Register("10", "Chat.exe", null);
 			Register("11", "CHAT.EXE", 1);
