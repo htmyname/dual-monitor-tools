@@ -7,7 +7,7 @@ namespace DMT.Modules.General
 	using System.Windows.Forms;
 	using DMT.Library.Settings;
 
-	enum BarMode { Windows, MatchPrimary, Compact, Standard, Large, Custom }
+	enum BarMode { Windows, MatchPrimary, Compact, Standard, Large, Custom, MatchPixels }
 
 	// All dimensions are XAML logical pixels. Windows applies display scaling once.
 	sealed class BarSize
@@ -54,10 +54,13 @@ namespace DMT.Modules.General
 	{
 		public BarMode Mode;
 		public BarSize Custom = BarSize.Standard;
+		// Zero uses the density reported by Windows. Store tenths to avoid locale-dependent decimals.
+		public int DiagonalTenths;
 
 		public string Encode(string id)
 		{
-			return Uri.EscapeDataString(id) + "|" + Mode + "|" + Custom;
+			return Uri.EscapeDataString(id) + "|" + Mode + "|" + Custom +
+				(DiagonalTenths == 0 ? "" : "|" + DiagonalTenths);
 		}
 
 		public static Dictionary<string, BarProfile> Decode(string text)
@@ -67,11 +70,15 @@ namespace DMT.Modules.General
 			{
 				string[] fields = record.Split('|');
 				BarMode mode;
-				if (fields.Length != 3 || fields[0].Length == 0 || fields[0].Length > 2048 ||
+				if ((fields.Length != 3 && fields.Length != 4) || fields[0].Length == 0 || fields[0].Length > 2048 ||
 					!Enum.TryParse(fields[1], out mode) || mode.ToString() != fields[1] ||
 					!Enum.IsDefined(typeof(BarMode), mode)) continue;
 				var size = BarSize.Parse(fields[2]);
-				if (size != null) profiles[Uri.UnescapeDataString(fields[0])] = new BarProfile { Mode = mode, Custom = size };
+				int diagonal = 0;
+				if (fields.Length == 4 && (!int.TryParse(fields[3], out diagonal) || diagonal < 10 || diagonal > 2000))
+					diagonal = 0;
+				if (size != null) profiles[Uri.UnescapeDataString(fields[0])] =
+					new BarProfile { Mode = mode, Custom = size, DiagonalTenths = diagonal };
 			}
 			return profiles;
 		}
@@ -81,9 +88,22 @@ namespace DMT.Modules.General
 	{
 		public NotificationPlacement.Display Display;
 		public int Width, Height, Dpi, Ppi;
+		double PixelDiagonal { get { return Math.Sqrt((double)Width * Width + (double)Height * Height); } }
+		public double ReportedInches { get { return Ppi > 0 ? PixelDiagonal / Ppi : 0; } }
+		public double Density
+		{
+			get { return Profile.DiagonalTenths > 0 ? PixelDiagonal * 10 / Profile.DiagonalTenths : Ppi; }
+		}
 		public bool Primary;
 		public BarProfile Profile;
-		public BarMode Mode { get { return Primary && Profile.Mode == BarMode.MatchPrimary ? BarMode.Windows : Profile.Mode; } }
+		public BarMode Mode
+		{
+			get
+			{
+				return Primary && (Profile.Mode == BarMode.MatchPrimary || Profile.Mode == BarMode.MatchPixels)
+					? BarMode.Windows : Profile.Mode;
+			}
+		}
 		public override string ToString() { return Display.Label + (Primary ? "  (primary)" : ""); }
 
 		public BarSize Resolve(BarDisplay primary)
@@ -94,12 +114,14 @@ namespace DMT.Modules.General
 				case BarMode.Standard: return BarSize.Standard;
 				case BarMode.Large: return BarSize.Large;
 				case BarMode.Custom: return Profile.Custom;
+				case BarMode.MatchPixels:
 				case BarMode.MatchPrimary:
 					if (primary == null || !primary.Primary) return null;
 					var reference = primary.Resolve(null) ?? BarSize.Standard;
 					// Equal millimetres require equal logical size * scale / physical PPI.
 					// If either panel lacks physical data, match rendered pixel counts.
-					double density = Ppi > 0 && primary.Ppi > 0 ? (double)Ppi / primary.Ppi : 1;
+					double density = Mode == BarMode.MatchPrimary && Density > 0 && primary.Density > 0
+						? Density / primary.Density : 1;
 					return reference.Scale(density * primary.Dpi / Dpi);
 				default: return null;
 			}

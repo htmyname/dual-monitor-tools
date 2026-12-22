@@ -13,6 +13,7 @@ Modified by @htmyname on 2026-12-22. See the [change log](CHANGES.txt) for detai
 - **2.13.3** routes Windows notification banners by app and monitor.
 - **2.13.4** adds independent app selection for each native Windows 11 tray.
 - **2.13.5** adds experimental taskbar sizing and physical-size recommendations for mixed-DPI displays.
+- **2.13.6** adds per-display diagonal calibration and shows the estimated rendered sizes in pixels.
 
 ![Cursor settings with the primary area delay enabled](docs/cursor.png)
 
@@ -44,7 +45,11 @@ Open **General → Taskbar** to preview a profile for each display. The preview 
 
 **Windows defaults** leaves the display untouched. **Match primary** uses the primary DMT profile or the standard Windows dimensions above when the primary is untouched. It multiplies logical dimensions by the target-to-primary physical pixel density ratio and the primary-to-target Windows scaling ratio. If Windows cannot report physical density, DMT matches rendered pixel counts. The recommendation is an estimate, rounded and bounded to keep controls usable. It updates on display changes.
 
-Use **Adjust sizes** to edit any of the six values. **Notification area** scales the native tray as a group, including the app icons, hidden-icons arrow, language indicator, quick settings, clock, date and bell. Tray visibility rules stay independent. The separate overflow window and flyouts retain their Windows sizes. The group scale is limited by the bar height.
+Check the diagonal reported by Windows on each display. Some portable screens report the dimensions of a larger monitor. Choose **Use actual diagonal (inches)** and enter the panel diagonal on each affected display, including the primary if needed. This overrides the estimate for DMT only. Turn it off to use the Windows value again. At 150% scaling, an 18-inch 2560 × 1600 primary with a 72 px bar and an 18.5-inch 2560 × 1440 secondary should give a 68 px secondary bar.
+
+If the diagonal is unknown, choose **Match primary (pixels only)**. This compensates for Windows scaling and ignores reported density. Equal pixel counts can still give different sizes in millimetres.
+
+Use **Adjust sizes** to edit any of the six logical values. **Notification area** scales the native tray as a group, including the app icons, hidden-icons arrow, language indicator, quick settings, clock, date and bell. Tray visibility rules stay independent. The separate overflow window and flyouts retain their Windows sizes. The group scale is limited by the bar height.
 
 The implementation uses Windows XAML controls and the existing DMT session. It was inspired by [Taskbar height and icon size by m417z](https://windhawk.net/mods/taskbar-icon-size). It uses the existing icon artwork, so enlarging a low-resolution icon can look soft. Windows controls small-icon mode. Labelled buttons retain room for their text.
 

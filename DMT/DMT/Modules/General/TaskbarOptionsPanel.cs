@@ -14,6 +14,8 @@ namespace DMT.Modules.General
 		readonly ComboBox _display = Choice("barDisplay");
 		readonly ComboBox _mode = Choice("barPreset");
 		readonly Label _metrics = Caption("");
+		readonly CheckBox _calibrate = Toggle("calibrateDisplay", "Use actual diagonal (inches)");
+		readonly NumericUpDown _diagonal = Number("displayDiagonal", 1, 200);
 		readonly Label _description = Caption("");
 		readonly Label _status = Caption("");
 		readonly Button _match = new Button { Name = "matchAll", Text = "Match all secondary displays" };
@@ -40,6 +42,9 @@ namespace DMT.Modules.General
 				label.ForeColor = OptionsStyle.Muted;
 			}
 			AddRow(_metrics, null, 0, 30);
+			_diagonal.DecimalPlaces = 1;
+			_diagonal.Increment = 0.1m;
+			AddRow(_calibrate, _diagonal, 110);
 			AddRow("Size profile", _mode, 350);
 			AddRow(_preview, null, 0, 76);
 			AddRow(_description, null, 0, 32);
@@ -57,6 +62,8 @@ namespace DMT.Modules.General
 			});
 			_master.CheckedChanged += delegate { if (!_loading) _tray.EnableSizing(_master.Checked); };
 			_display.SelectedIndexChanged += delegate { if (!_loading) ShowDisplay(); };
+			_calibrate.CheckedChanged += Calibrate;
+			_diagonal.ValueChanged += Calibrate;
 			_mode.SelectedIndexChanged += delegate
 			{
 				if (_loading || Current == null || _mode.SelectedIndex < 0) return;
@@ -103,6 +110,14 @@ namespace DMT.Modules.General
 			_loading = false;
 		}
 
+		void Calibrate(object sender, EventArgs args)
+		{
+			if (_loading || Current == null) return;
+			Current.Profile.DiagonalTenths = _calibrate.Checked ? (int)Math.Round(_diagonal.Value * 10) : 0;
+			_tray.SaveSizes();
+			ShowDisplay();
+		}
+
 		void ShowDisplay()
 		{
 			BarDisplay d = Current;
@@ -111,14 +126,19 @@ namespace DMT.Modules.General
 			var size = d.Resolve(_settings.Primary) ?? BarSize.Standard;
 			_mode.Items.Clear();
 			_mode.Items.Add("Windows defaults");
-			if (!d.Primary) _mode.Items.Add(d.Ppi == 0 || _settings.Primary == null || _settings.Primary.Ppi == 0
-				? "Match primary (pixels only)" : "Match primary (recommended)");
+			if (!d.Primary) _mode.Items.Add(d.Density == 0 || _settings.Primary == null || _settings.Primary.Density == 0
+				? "Match primary (no physical data)" : "Match primary (physical size)");
 			_mode.Items.AddRange(new[] { "Compact", "Standard", "Large", "Custom" });
+			if (!d.Primary) _mode.Items.Add("Match primary (pixels only)");
 			_mode.SelectedIndex = (int)d.Mode - (d.Primary && d.Mode != BarMode.Windows ? 1 : 0);
-			_metrics.Text = string.Format("{0} × {1}    ·    {2}% scale    ·    {3} DPI    ·    {4}", d.Width, d.Height,
-				Math.Round(d.Dpi * 100.0 / 96), d.Dpi, d.Ppi > 0 ? d.Ppi + " PPI" : "Physical density unavailable");
-			_description.Text = string.Format("Bar {0}    ·    Icons {1}    ·    Buttons {2}    ·    Notification area {3}%",
-				size.Height, size.Icon, size.Button, size.TrayScale);
+			_calibrate.Checked = _diagonal.Enabled = d.Profile.DiagonalTenths > 0;
+			_diagonal.Value = _calibrate.Checked ? d.Profile.DiagonalTenths / 10m :
+				Math.Min(200m, Math.Max(1m, d.Ppi > 0 ? (decimal)Math.Round(d.ReportedInches, 1) : 24m));
+			_metrics.Text = string.Format("{0} × {1}   ·   {2}% scale   ·   {3} DPI   ·   {4}   ·   {5}", d.Width, d.Height,
+				Math.Round(d.Dpi * 100.0 / 96), d.Dpi, d.Ppi > 0 ? string.Format("Windows ~{0:F1}″", d.ReportedInches) :
+				"Unknown diagonal", d.Density > 0 ? string.Format("{0:F1} PPI", d.Density) : "Pixels only");
+			_description.Text = string.Format("Bar {0} px    ·    Icons ~{1:0.#} px    ·    Notification area {2}%",
+				(size.Height * d.Dpi + 48) / 96, size.Icon * d.Dpi / 96.0, size.TrayScale);
 			_preview.LayoutSize = size;
 			_preview.AccessibleName = _description.Text;
 			_preview.Invalidate();

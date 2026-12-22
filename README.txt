@@ -1,4 +1,4 @@
-Dual Monitor Tools v2.13.5 (independent fork)
+Dual Monitor Tools v2.13.6 (independent fork)
 ------------------------
 
 Independent fork of Dual Monitor Tools 2.13 by Gerald Evans and contributors.
@@ -21,7 +21,8 @@ General - Use Notifications to move Windows banners to the sending
 
         General > Taskbar previews per-display sizes for the taskbar,
         buttons, icons and notification area on Windows 11 x64. Match
-        primary uses display density and Windows scaling. Choose Adjust
+        primary uses display density and Windows scaling. Use actual
+        diagonal (inches) to correct panel dimensions. Choose Adjust
         sizes for manual control. Sizing is experimental and off by
         default. Only visible bottom-docked taskbars are supported.
         DMT temporarily adjusts the work area and maximized windows

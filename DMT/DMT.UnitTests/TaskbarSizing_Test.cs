@@ -31,6 +31,50 @@ namespace DMT.UnitTests
 		}
 
 		[Test]
+		public void ActualDiagonalsOverrideIncorrectPanelMetadata()
+		{
+			var main = Screen(167, 144, true);
+			var side = Screen(122, 144);
+			main.Width = side.Width = 2560;
+			main.Height = 1600;
+			side.Height = 1440;
+			Assert.AreEqual(24.1, side.ReportedInches, 0.1);
+			main.Profile.DiagonalTenths = 180;
+			side.Profile.DiagonalTenths = 185;
+			Assert.AreEqual(0.94665, side.Density / main.Density, 0.00001);
+			Assert.AreEqual("45/23/42/15/30/94", side.Resolve(main).ToString());
+			side.Ppi = 0;
+			Assert.AreEqual(45, side.Resolve(main).Height);
+			side.Profile.DiagonalTenths = 0;
+			Assert.AreEqual(48, side.Resolve(main).Height);
+		}
+
+		[Test]
+		public void PixelMatchIgnoresDensityAndStillAccountsForWindowsScaling()
+		{
+			var main = Screen(167, 144, true);
+			var side = Screen(122, 144);
+			side.Profile.Mode = BarMode.MatchPixels;
+			Assert.AreEqual(BarSize.Standard.ToString(), side.Resolve(main).ToString());
+			side.Dpi = 96;
+			Assert.AreEqual(72, side.Resolve(main).Height);
+			side.Primary = true;
+			Assert.IsNull(side.Resolve(side));
+		}
+
+		[Test]
+		public void CalibrationSurvivesSavingAlongsideOlderProfiles()
+		{
+			var a = new BarProfile { DiagonalTenths = 185, Mode = BarMode.MatchPrimary };
+			var b = new BarProfile { Mode = BarMode.Windows };
+			var loaded = BarProfile.Decode(a.Encode("a") + ";" + b.Encode("b") + ";" + b.Encode("c") + "|-1");
+			Assert.AreEqual(185, loaded["a"].DiagonalTenths);
+			Assert.AreEqual(0, loaded["b"].DiagonalTenths);
+			Assert.AreEqual(0, loaded["c"].DiagonalTenths);
+			Assert.AreEqual(BarMode.MatchPrimary, loaded["a"].Mode);
+		}
+
+		[Test]
 		public void MatchFollowsCustomPrimaryIncludingNotificationArea()
 		{
 			var main = Screen(150, 120, true);

@@ -5,6 +5,13 @@ Modified by htmyname on 2026-12-22 and distributed under the GNU GPL v3.
 Fork: https://github.com/htmyname/dual-monitor-tools
 Original project: https://dualmonitortool.sourceforge.net/
 
+Changes in version 2.13.6 (independent fork)
+-------------------------------------------
+
+Added a per-display diagonal override for monitors that report the wrong
+physical size to Windows. Taskbar previews now show rendered pixel sizes.
+Use pixel matching to ignore unreliable density data.
+
 Changes in version 2.13.5 (independent fork)
 -------------------------------------------
 
