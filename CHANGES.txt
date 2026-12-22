@@ -5,6 +5,14 @@ Modified by htmyname on 2026-12-22 and distributed under the GNU GPL v3.
 Fork: https://github.com/htmyname/dual-monitor-tools
 Original project: https://dualmonitortool.sourceforge.net/
 
+Changes in version 2.13.14 (independent fork)
+--------------------------------------------
+
+Check this fork's stable GitHub releases and verify the size and SHA-256
+of the matching MSI before launching it. Direct the tray menu, Launcher
+Help shortcut, Dual Wallpaper help and Windows installer links to GitHub.
+Keep custom Launcher shortcuts and the original project credits.
+
 Changes in version 2.13.13 (independent fork)
 --------------------------------------------
 

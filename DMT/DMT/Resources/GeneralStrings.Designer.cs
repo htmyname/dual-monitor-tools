@@ -124,7 +124,7 @@ namespace DMT.Resources {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to You already have the latest version..
+        ///   Looks up a localized string similar to No newer stable version is available on GitHub..
         /// </summary>
         internal static string LatestVersionHave {
             get {
@@ -133,7 +133,7 @@ namespace DMT.Resources {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Unable to get latest version ({0}).  Please try again later..
+        ///   Looks up a localized string similar to Update failed. {0}.
         /// </summary>
         internal static string LatestVersionUnavailable {
             get {

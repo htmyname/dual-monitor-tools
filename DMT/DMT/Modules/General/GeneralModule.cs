@@ -22,7 +22,6 @@ namespace DMT.Modules.General
 	using System;
 	using System.Collections.Generic;
 	using System.Drawing;
-	using System.IO;
 	using System.Linq;
 	using System.Reflection;
 	using System.Text;
@@ -177,17 +176,6 @@ namespace DMT.Modules.General
 				}
 
 				return keyValue != null;
-			}
-		}
-
-		/// <summary>
-		/// Gets a temporary path to save the msi installer to
-		/// </summary>
-		public string TempMsiInstallPath
-		{
-			get
-			{
-				return Path.Combine(Path.GetTempPath(), "DualMonitorTools.msi");
 			}
 		}
 

@@ -68,7 +68,7 @@ namespace DMT
 
 			// finish off the menu
 			AddMenuItem("About", null, aboutToolStripMenuItem_Click);
-			AddMenuItem("Visit Website", null, visitWebSiteToolStripMenuItem_Click);
+			AddMenuItem("View on GitHub", null, visitWebSiteToolStripMenuItem_Click);
 			AddMenuItem("-", null, null);
 			AddMenuItem("Exit", null, exitToolStripMenuItem_Click);
 
@@ -356,7 +356,7 @@ namespace DMT
 		{
 			try
 			{
-				System.Diagnostics.Process.Start("http://dualmonitortool.sourceforge.net");
+				System.Diagnostics.Process.Start(Library.Utils.ProjectLinks.Home);
 			}
 			catch (Exception ex)
 			{

@@ -21,8 +21,19 @@ Modified by @htmyname on 2026-12-22. See the [change log](CHANGES.txt) for detai
 - **2.13.11** adds explicit taskbar saves, profile copying and a retry for partial layouts.
 - **2.13.12** guides visual calibration, restores per-monitor icon rules after window changes and adds executable pickers.
 - **2.13.13** keeps temporary shortcuts available through the hidden icons menu, updates secondary trays in place and aligns snapped windows with resized taskbars.
+- **2.13.14** checks this fork's GitHub releases for updates and opens project help on GitHub.
 
 ![Cursor settings with the primary area delay enabled](docs/cursor.png)
+
+## Updates
+
+Use **General → Preferences → Check for updates** to check the [latest stable GitHub release](https://github.com/htmyname/dual-monitor-tools/releases/latest) of this fork. The check runs only when requested. Select **View release** to read the notes or download an installer manually.
+
+For MSI installations, **Download and install** appears when a newer release includes a matching installer and SHA-256 digest. DMT verifies the downloaded size and checksum before opening Windows Installer. Portable installations can open the release page.
+
+## Dual Wallpaper
+
+Open **Dual Wallpaper** and select one or more displays in the preview. Use **Ctrl + click** to select several displays. Choose your image under **Add Image**, adjust it under **Move/Zoom Image**, then choose **Save Image** to export it or **Set Wallpaper** to apply it.
 
 ## Cursor delay
 
@@ -137,7 +148,7 @@ The [installer script](installer/Build-Installer.ps1) downloads and verifies WiX
 
 The native test script runs real XAML controls and a hidden test window in the test process. It does not connect to Explorer. With MSVC it requires the Windows SDK manifest tool on PATH.
 
-**Installation note.** This fork's MSI upgrades an existing DMT 2.13 installation in place. Back up your profile before switching builds. The built-in update checker points to upstream releases. See the [installation and profile guide](README.txt) for details.
+**Installation note.** This fork's MSI upgrades an existing DMT 2.13 installation in place. Back up your profile before switching builds. Versions before 2.13.14 require a [manual download](https://github.com/htmyname/dual-monitor-tools/releases/latest) to switch to the new update source. See the [installation and profile guide](README.txt) for details.
 
 ## Licence
 

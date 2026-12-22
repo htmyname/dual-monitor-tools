@@ -11,6 +11,9 @@
     <Property Id="DISABLEADVTSHORTCUTS" Value="1" />
     <Icon Id="DMT.ico" SourceFile="DMT\DMT\DMT.ico" />
     <Property Id="ARPPRODUCTICON" Value="DMT.ico" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/htmyname/dual-monitor-tools" />
+    <Property Id="ARPURLUPDATEINFO" Value="https://github.com/htmyname/dual-monitor-tools/releases/latest" />
+    <Property Id="ARPHELPLINK" Value="https://github.com/htmyname/dual-monitor-tools/issues" />
 
     <!-- Retain the 2.13 component identities and paths during an in-place upgrade.
          User preferences, commands and providers never belong to the MSI. -->

@@ -20,48 +20,52 @@
 namespace DMT.Library.Utils
 {
 	using System;
-	using System.Collections.Generic;
-	using System.Linq;
-	using System.Text;
+	using System.IO;
+	using System.Security.Cryptography;
 
-	/// <summary>
-	/// Holds information about the latest version of DMT available
-	/// </summary>
-	class LatestVersion
+	sealed class LatestVersion
 	{
-		/// <summary>
-		/// Initialises a new instance of the <see cref="LatestVersion" /> class.
-		/// </summary>
-		/// <param name="version">Latest version</param>
-		/// <param name="downloadPage">Download page</param>
-		/// <param name="msiInstaller">Url for msi installer</param>
-		/// <param name="zipInstaller">Url for zip package</param>
-		public LatestVersion(Version version, string downloadPage, string msiInstaller, string zipInstaller)
+		readonly int _size;
+		readonly string _sha256;
+
+		public Version Version { get; private set; }
+		public string DownloadPage { get; private set; }
+		public string MsiInstaller { get; private set; }
+
+		internal LatestVersion(string tag, Version version, string installer, int size, string sha256)
 		{
 			Version = version;
-			DownloadPage = downloadPage;
-			MsiInstaller = msiInstaller;
-			ZipInstaller = zipInstaller;
+			DownloadPage = ProjectLinks.Releases + "/tag/" + tag;
+			MsiInstaller = installer;
+			_size = size;
+			_sha256 = sha256;
 		}
 
-		/// <summary>
-		/// Gets or sets the latest version of DMT
-		/// </summary>
-		public Version Version { get; protected set; }
+		public bool IsNewerThan(Version installed)
+		{
+			// Assembly versions have a fourth field. Tags usually omit a zero revision.
+			return Normalize(Version) > Normalize(installed);
+		}
 
-		/// <summary>
-		/// Gets or sets the download page containing the latest version
-		/// </summary>
-		public string DownloadPage { get; protected set; }
+		static Version Normalize(Version value)
+		{
+			return new Version(value.Major, value.Minor, Math.Max(0, value.Build), Math.Max(0, value.Revision));
+		}
 
-		/// <summary>
-		/// Gets or sets the path to the msi installer
-		/// </summary>
-		public string MsiInstaller { get; protected set; }
-
-		/// <summary>
-		/// Gets or sets the path to the zip package
-		/// </summary>
-		public string ZipInstaller { get;  protected set; }
+		public byte[] ReadInstaller(Stream stream)
+		{
+			if (MsiInstaller == null) throw new InvalidOperationException("No verified installer is available.");
+			using (var reader = new BinaryReader(stream))
+			using (var hash = SHA256.Create())
+			{
+				var bytes = reader.ReadBytes(_size);
+				if (bytes.Length != _size || stream.ReadByte() != -1)
+					throw new InvalidDataException("The installer size does not match the GitHub release.");
+				string digest = BitConverter.ToString(hash.ComputeHash(bytes)).Replace("-", "");
+				if (!string.Equals(digest, _sha256, StringComparison.OrdinalIgnoreCase))
+					throw new InvalidDataException("The installer checksum does not match the GitHub release.");
+				return bytes;
+			}
+		}
 	}
 }

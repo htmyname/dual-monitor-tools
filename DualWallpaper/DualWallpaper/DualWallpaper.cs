@@ -524,7 +524,7 @@ namespace DualWallpaper
 		{
 			try
 			{
-				System.Diagnostics.Process.Start("http://dualmonitortool.sourceforge.net/dualwallpaper.html");
+				System.Diagnostics.Process.Start(DMT.Library.Utils.ProjectLinks.DualWallpaper);
 			}
 			catch (Exception ex)
 			{

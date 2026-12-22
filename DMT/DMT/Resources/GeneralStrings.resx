@@ -140,10 +140,10 @@
     <value>A new version ({0}) is available for download.</value>
   </data>
   <data name="LatestVersionHave" xml:space="preserve">
-    <value>You already have the latest version.</value>
+    <value>No newer stable version is available on GitHub.</value>
   </data>
   <data name="LatestVersionUnavailable" xml:space="preserve">
-    <value>Unable to get latest version ({0}).  Please try again later.</value>
+    <value>Update failed. {0}</value>
   </data>
   <data name="MsiInstall" xml:space="preserve">
     <value>MSI installation</value>

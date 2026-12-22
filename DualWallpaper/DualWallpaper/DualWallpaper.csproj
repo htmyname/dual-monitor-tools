@@ -118,6 +118,9 @@
     <Compile Include="..\..\DMT\DMT\Library\Transform\ScreenMapping.cs">
       <Link>Library\Transform\ScreenMapping.cs</Link>
     </Compile>
+    <Compile Include="..\..\DMT\DMT\Library\Utils\ProjectLinks.cs">
+      <Link>Library\Utils\ProjectLinks.cs</Link>
+    </Compile>
     <Compile Include="..\..\DMT\DMT\Library\Utils\FieldDeserialiser.cs">
       <Link>Library\Utils\FieldDeserialiser.cs</Link>
     </Compile>

@@ -151,7 +151,8 @@
     <Compile Include="Library\Utils\FieldSerialiser.cs" />
     <Compile Include="Library\Utils\ImageExifExtensions.cs" />
     <Compile Include="Library\Utils\LatestVersion.cs" />
-    <Compile Include="Library\Utils\LatestVersionFile.cs" />
+    <Compile Include="Library\Utils\GitHubReleases.cs" />
+    <Compile Include="Library\Utils\ProjectLinks.cs" />
     <Compile Include="Library\Utils\ListParser.cs" />
     <Compile Include="Library\Utils\MonitorNamesParser.cs" />
     <Compile Include="Library\Utils\RNG.cs" />

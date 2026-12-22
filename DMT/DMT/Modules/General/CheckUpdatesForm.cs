@@ -20,225 +20,108 @@
 namespace DMT.Modules.General
 {
 	using System;
-	using System.Collections.Generic;
-	using System.ComponentModel;
-	using System.Data;
 	using System.Diagnostics;
-	using System.Drawing;
 	using System.IO;
-	using System.Linq;
 	using System.Net;
-	using System.Text;
-	using System.Threading;
+	using System.Threading.Tasks;
 	using System.Windows.Forms;
 
-	using DMT.Library.Html;
+	using DMT.Library.GuiUtils;
 	using DMT.Library.Utils;
-	using Library.GuiUtils;
 
-	/// <summary>
-	/// Dialog used when checking if a later version of DMT is available
-	/// </summary>
 	partial class CheckUpdatesForm : Form
 	{
-		const string LatestVersionFilename = "http://dualmonitortool.sourceforge.net/LatestVersion.xml";
-
-		GeneralModule _generalModule;
-
+		readonly GeneralModule _generalModule;
 		LatestVersion _latestVersion;
+		HttpWebRequest _request;
 
-		/// <summary>
-		/// Initialises a new instance of the <see cref="Controller" /> class.
-		/// </summary>
-		/// <param name="generalModule">General module</param>
 		public CheckUpdatesForm(GeneralModule generalModule)
 		{
 			_generalModule = generalModule;
-
 			InitializeComponent();
-
-			// hide the download + install buttons for now
-			buttonOpenDownload.Visible = false;
-			buttonInstall.Visible = false;
-
-			StartUpdateCheck();
 		}
 
-		// delegate for when we have the atest version
-		delegate void ThreadCompletedDelegate(bool ok, string errMsg);
-
-		void StartUpdateCheck()
+		protected override void OnShown(EventArgs e)
 		{
-			Thread t = new Thread(new ThreadStart(GetLatestVersionThread));
-			t.IsBackground = true;
-			t.Start();
+			base.OnShown(e);
+			Fetch<LatestVersion>(ProjectLinks.LatestReleaseApi, GitHubReleases.ReadLatest, ShowRelease);
 		}
 
-		void GetLatestVersionThread()
+		protected override void OnFormClosed(FormClosedEventArgs e)
 		{
-			bool ok = true;
-			string errMsg = null;
+			var pending = _request;
+			_request = null;
+			if (pending != null) pending.Abort();
+			base.OnFormClosed(e);
+		}
 
+		void Fetch<T>(string url, Func<Stream, T> read, Action<T> done)
+		{
+			var request = GitHubReleases.CreateRequest(url);
+			_request = request;
+			buttonInstall.Enabled = false;
+			buttonCancel.Text = "Cancel";
+			Task.Factory.StartNew(() =>
+			{
+				using (var response = request.GetResponse())
+				using (var stream = response.GetResponseStream())
+					return read(stream);
+			}).ContinueWith(task =>
+			{
+				var error = task.Exception == null ? null : task.Exception.GetBaseException();
+				var webError = error as WebException;
+				if (webError != null && webError.Response != null) webError.Response.Close();
+				// A cancelled download must never launch an installer after the dialog closes.
+				if (_request != request || IsDisposed || Disposing) return;
+				_request = null;
+				buttonCancel.Text = Resources.GeneralStrings.CloseButtonText;
+				buttonInstall.Enabled = true;
+				if (error == null) done(task.Result);
+				else labelStatus.Text = string.Format(Resources.GeneralStrings.LatestVersionUnavailable, error.Message);
+			}, TaskScheduler.FromCurrentSynchronizationContext());
+		}
+
+		void ShowRelease(LatestVersion release)
+		{
+			_latestVersion = release;
+			bool newer = release.IsNewerThan(_generalModule.Version);
+			labelStatus.Text = newer
+				? string.Format(Resources.GeneralStrings.LatestVersionAvailable, release.Version)
+				: Resources.GeneralStrings.LatestVersionHave;
+			buttonOpenDownload.Text = "View release";
+			buttonInstall.Visible = newer && _generalModule.IsMsiInstall && release.MsiInstaller != null;
+		}
+
+		void buttonOpenDownload_Click(object sender, EventArgs e)
+		{
+			try { Process.Start(_latestVersion == null ? ProjectLinks.Releases : _latestVersion.DownloadPage); }
+			catch (Exception ex) { MsgDlg.Error(ex.Message); }
+		}
+
+		void buttonInstall_Click(object sender, EventArgs e)
+		{
+			if (_request != null || _latestVersion == null || _latestVersion.MsiInstaller == null ||
+				!_generalModule.IsMsiInstall || !_latestVersion.IsNewerThan(_generalModule.Version)) return;
+			labelStatus.Text = "Downloading and verifying the installer from GitHub…";
+			Fetch<byte[]>(_latestVersion.MsiInstaller, _latestVersion.ReadInstaller, StartInstaller);
+		}
+
+		void StartInstaller(byte[] bytes)
+		{
 			try
 			{
-				string url = LatestVersionFilename;
-
-				// stop this from being cached
-				url += "?_=" + DateTime.Now.Ticks.ToString();
-				LatestVersionFile laestVersionFile = new LatestVersionFile(url);
-				_latestVersion = laestVersionFile.GetLatestVersion();
+				string path = Path.Combine(Path.GetTempPath(), "DualMonitorTools-" + _latestVersion.Version +
+					"-" + Guid.NewGuid().ToString("N") + ".msi");
+				using (var file = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+					file.Write(bytes, 0, bytes.Length);
+				Process.Start(path);
 			}
 			catch (Exception ex)
 			{
-				ok = false;
-				errMsg = ex.Message;
-			}
-
-			// inform the UI that we have the latest version
-			GotLatestVersionEvent(ok, errMsg);
-		}
-
-		void GotLatestVersionEvent(bool ok, string errMsg)
-		{
-			if (InvokeRequired)
-			{
-				BeginInvoke(new ThreadCompletedDelegate(GotLatestVersionEvent), new object[] { ok, errMsg });
+				labelStatus.Text = "Could not start the installer. " + ex.Message;
 				return;
 			}
-
-			if (ok)
-			{
-				if (_latestVersion.Version > _generalModule.Version)
-				{
-					labelStatus.Text = string.Format(Resources.GeneralStrings.LatestVersionAvailable, _latestVersion.Version.ToString());
-
-					// show button to visit the download page
-					buttonOpenDownload.Visible = true;
-
-					// if we were installed with msi, allow the user to upgrade using msi
-					if (_generalModule.IsMsiInstall)
-					{
-						buttonInstall.Visible = true;
-					}
-				}
-				else
-				{
-					labelStatus.Text = Resources.GeneralStrings.LatestVersionHave;
-				}
-			}
-			else
-			{
-				labelStatus.Text = string.Format(Resources.GeneralStrings.LatestVersionUnavailable, errMsg);
-			}
-
-			// change cancel button text from "Cancel" to "Close"
-			buttonCancel.Text = Resources.GeneralStrings.CloseButtonText;
-		}
-
-		private void buttonOpenDownload_Click(object sender, EventArgs e)
-		{
-			if (_latestVersion != null)
-			{
-				if (!string.IsNullOrEmpty(_latestVersion.DownloadPage))
-				{
-					try
-					{
-						System.Diagnostics.Process.Start(_latestVersion.DownloadPage);
-					}
-					catch (Exception ex)
-					{
-						MsgDlg.Error(ex.Message);
-					}
-				}
-			}
-		}
-
-		private void buttonInstall_Click(object sender, EventArgs e)
-		{
-			if (_latestVersion != null)
-			{
-				if (_generalModule.IsMsiInstall)
-				{
-					if (!string.IsNullOrEmpty(_latestVersion.MsiInstaller))
-					{
-						StartInstallNewVersion();
-					}
-				}
-			}
-		}
-
-		private void buttonCancel_Click(object sender, EventArgs e)
-		{
-		}
-
-		void StartInstallNewVersion()
-		{
-			Thread t = new Thread(new ThreadStart(InstallNewVersionThread));
-			t.IsBackground = true;
-			t.Start();
-		}
-
-		void InstallNewVersionThread()
-		{
-			bool ok = true;
-			string errMsg = null;
-
-			try
-			{
-				IHttpConnectionManager connectionManager = new HttpConnectionManager();
-				IHttpRequester httpRequester = new HttpRequester(connectionManager);
-
-				// get the file
-				Uri uri = new Uri(_latestVersion.MsiInstaller);
-				byte[] msiFile = null;
-				HttpStatusCode httpStatusCode = httpRequester.GetData(uri, ref msiFile);
-				if (httpStatusCode == HttpStatusCode.OK)
-				{
-					// save it to disk
-					string msiFileName = _generalModule.TempMsiInstallPath;
-					File.WriteAllBytes(msiFileName, msiFile);
-
-					// run it
-					Process.Start(msiFileName);
-				}
-				else
-				{
-					ok = false;
-
-					// This requires system.web from the full version of .Net 4.0
-					// errMsg = HttpWorkerRequest.GetStatusDescription(httpStatusCode);
-					// for time being, just use enum name as msg
-					errMsg = httpStatusCode.ToString();
-				}
-			}
-			catch (Exception ex)
-			{
-				ok = false;
-				errMsg = ex.Message;
-			}
-
-			// inform the UI that we have the latest version, or that there was an error
-			InstallingNewVersionEvent(ok, errMsg);
-		}
-
-		void InstallingNewVersionEvent(bool ok, string errMsg)
-		{
-			if (InvokeRequired)
-			{
-				BeginInvoke(new ThreadCompletedDelegate(InstallingNewVersionEvent), new object[] { ok, errMsg });
-				return;
-			}
-
-			if (ok)
-			{
-				// msi installer should be running now,
-				// so shut ourself down so we can be updated
-				_generalModule.StartShutdown();
-			}
-			else
-			{
-				labelStatus.Text = string.Format(Resources.GeneralStrings.LatestVersionUnavailable, errMsg);
-			}
+			_generalModule.StartShutdown();
 		}
 	}
 }

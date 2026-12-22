@@ -516,7 +516,7 @@ namespace DMT.Modules.Launcher
 
 		void GenerateInitialMagicWords()
 		{
-			MagicWord mw = new MagicWord("Help", "http://dualmonitortool.sourceforge.net");
+			MagicWord mw = new MagicWord("Help", ProjectLinks.Help);
 			MagicWords.Add(mw);
 
 			AddAllInternalCommands();

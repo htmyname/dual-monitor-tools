@@ -33,6 +33,7 @@ namespace DMT.Modules.Launcher
 	using DMT.Library;
 	using DMT.Library.Binding;
 	using DMT.Library.Logging;
+	using DMT.Library.Utils;
 
 	/// <summary>
 	/// List of MagicWords
@@ -193,11 +194,24 @@ namespace DMT.Modules.Launcher
 			// now we can add the imported words
 			foreach (MagicWord importedWord in importedWords)
 			{
+				// Migrate only the original built-in Help shortcut. Preserve user
+				// commands, other aliases and links to specific documentation.
+				if (string.Equals(importedWord.Alias, "Help", StringComparison.OrdinalIgnoreCase) &&
+					string.IsNullOrEmpty(importedWord.Parameters) && IsOriginalHelp(importedWord.Filename))
+					importedWord.Filename = ProjectLinks.Help;
 				Add(importedWord);
 			}
 
 			// make sure list is correctly sorted
 			ReSort();
+		}
+
+		static bool IsOriginalHelp(string filename)
+		{
+			if (string.IsNullOrEmpty(filename)) return false;
+			string url = filename.TrimEnd('/');
+			return url.Equals("http://dualmonitortool.sourceforge.net", StringComparison.OrdinalIgnoreCase) ||
+				url.Equals("https://dualmonitortool.sourceforge.net", StringComparison.OrdinalIgnoreCase);
 		}
 
 		void MagicWords_ListChanged(object sender, ListChangedEventArgs e)

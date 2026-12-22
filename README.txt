@@ -1,4 +1,4 @@
-Dual Monitor Tools v2.13.13 (independent fork)
+Dual Monitor Tools v2.13.14 (independent fork)
 ------------------------
 
 Independent fork of Dual Monitor Tools 2.13 by Gerald Evans and contributors.
@@ -87,7 +87,7 @@ saver is running.
 
 Dual Monitor Tools is free and has been released under the GPLv3 license.
 
-For further information on usage of the tools, visit http://dualmonitortool.sourceforge.net
+For help, visit https://github.com/htmyname/dual-monitor-tools#readme
 
 
 Changes in version 2.13.2 (independent fork)
@@ -143,15 +143,21 @@ and is the route to use if you are installing to a portable device.
 Msi Installation for new users
 ------------------------------
 
-Run DualMonitorTools-2.13.2.msi.
+Download and run the MSI from the latest stable release:
+https://github.com/htmyname/dual-monitor-tools/releases/latest
 
 
 Msi Installation upgrades
 -------------------------
 
-Exit DMT from the notification area, then run DualMonitorTools-2.13.2.msi.
-The installer upgrades 2.13 and 2.13.1 and leaves user settings in place.
-The built-in update checker lists upstream releases only.
+For versions before 2.13.14, download the MSI from the GitHub link above.
+Exit DMT from the notification area, then run the installer.
+The installer upgrades DMT 2.13 in place and keeps your settings.
+
+From 2.13.14, General > Preferences > Check for updates checks the latest
+stable release of this fork on GitHub. Select Download and install to
+verify the installer and launch Windows Installer. You can also open the
+release page to download it manually.
 
 
 Msi installation for existing install done from a zip file

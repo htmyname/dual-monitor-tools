@@ -143,7 +143,7 @@ namespace DualWallpaper.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Visit Dual Wallpaper website.
+        ///   Looks up a localized string similar to Dual Wallpaper help on GitHub.
         /// </summary>
         internal static string WebsiteMenuItem {
             get {
