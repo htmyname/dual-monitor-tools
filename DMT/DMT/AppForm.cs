@@ -46,6 +46,8 @@ namespace DMT
 	public partial class AppForm : Form
 	{
 		Controller _controller = null;
+		readonly uint _taskbarMessage = NativeMethods.RegisterWindowMessage("TaskbarCreated");
+		internal event Action TaskbarCreated;
 		OptionsForm _optionsForm = null;
 		AboutForm _aboutForm = null;
 
@@ -150,6 +152,7 @@ namespace DMT
 		/// <param name="m">Windows message</param>
 		protected override void WndProc(ref Message m)
 		{
+			if (m.Msg == _taskbarMessage && _taskbarMessage != 0 && TaskbarCreated != null) TaskbarCreated();
 			if (m.Msg == NativeMethods.WM_COPYDATA)
 			{
 				NativeMethods.COPYDATASTRUCT cds = (NativeMethods.COPYDATASTRUCT)m.GetLParam(typeof(NativeMethods.COPYDATASTRUCT));

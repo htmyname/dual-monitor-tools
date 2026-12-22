@@ -1,4 +1,4 @@
-Dual Monitor Tools v2.13.3 (independent fork)
+Dual Monitor Tools v2.13.4 (independent fork)
 ------------------------
 
 Independent fork of Dual Monitor Tools 2.13 by Gerald Evans and contributors.
@@ -18,6 +18,17 @@ and contains the following modules:
 General - Use Notifications to move Windows banners to the sending
         app's monitor or set a default monitor for each app. This
         optional feature has been tested on Windows 11.
+
+        General > Tray controls the native tray on Windows 11 x64.
+        Select an app on each monitor where it should be visible.
+        DmtTray.dll uses XAML Diagnostics in Windows Explorer while
+        this option is on. Avoid running other taskbar XAML tools at
+        the same time. Disabling the option restores the original
+        layout. The DLL may remain loaded until you sign out.
+        This experimental feature caused an Explorer restart during
+        repeated connection tests. The mitigation still needs live
+        validation. DMT blocks reattachment until sign-out if the
+        previous extension is still loaded.
 
 Cursor - Control movement of cursor between monitors.
         The cursor can be locked to a monitor or made sticky, so extra
@@ -247,3 +258,29 @@ If you wish DMT to fully work when you have windows from applications
 that have been 'Run as Administrator', then you will also need to start
 DMT with 'Run as Administrator'.
 
+
+
+DmtTray uses Microsoft Windows bindings for Rust (windows-rs)
+https://github.com/microsoft/windows-rs
+
+    MIT License
+
+    Copyright (c) Microsoft Corporation.
+
+    Permission is hereby granted, free of charge, to any person obtaining a copy
+    of this software and associated documentation files (the "Software"), to deal
+    in the Software without restriction, including without limitation the rights
+    to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+    copies of the Software, and to permit persons to whom the Software is
+    furnished to do so, subject to the following conditions:
+
+    The above copyright notice and this permission notice shall be included in all
+    copies or substantial portions of the Software.
+
+    THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+    IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+    FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+    AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+    LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+    OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+    SOFTWARE

@@ -15,6 +15,7 @@
 [Oo]bj/
 [Pp]ackages/
 /dist/
+/DMT/DmtTray/target/
 TestResults/
 TestResult.xml
 *.wixobj

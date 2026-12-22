@@ -300,6 +300,12 @@
     <Compile Include="Modules\General\NotificationPlacement.cs" />
     <Compile Include="Modules\General\NotificationSender.cs" />
     <Compile Include="Modules\General\NotificationWatcher.cs" />
+    <Compile Include="Modules\General\MultiTray.cs" />
+    <Compile Include="Modules\General\QuickSettingsPlacement.cs" />
+    <Compile Include="Modules\General\TrayOptionsPanel.cs" />
+    <Compile Include="Modules\General\TrayProfile.cs" />
+    <Compile Include="Modules\General\TraySource.cs" />
+    <Compile Include="Modules\General\ExplorerTraySession.cs" />
     <Compile Include="Modules\General\GeneralOptionsPanel.cs">
       <SubType>UserControl</SubType>
     </Compile>

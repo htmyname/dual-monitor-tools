@@ -4,6 +4,7 @@ param([string]$WixBin)
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
+& "$PSScriptRoot\Build-Tray.ps1" -Configuration Release
 $work = Join-Path ([IO.Path]::GetTempPath()) ('DmtSetup-' + [guid]::NewGuid().ToString('N'))
 $null = New-Item -ItemType Directory -Path $work
 if (!$WixBin) {

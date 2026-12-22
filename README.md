@@ -11,6 +11,7 @@ Modified by @htmyname on 2026-12-22. See the [change log](CHANGES.txt) for detai
 - **2.13.1** adds a configurable delay before cursor restrictions resume, reorganises the WinForms settings window and loads pages on demand.
 - **2.13.2** fixes overlapping labels, black backgrounds and unnecessary scroll bars when resizing the settings window.
 - **2.13.3** routes Windows notification banners by app and monitor.
+- **2.13.4** adds independent app selection for each native Windows 11 tray.
 
 ![Cursor settings with the primary area delay enabled](docs/cursor.png)
 
@@ -30,9 +31,24 @@ In **General → Notifications**, enable **Move Windows notifications**. Choose 
 
 This optional feature uses Windows events and UI Automation. DMT reads the sender label, keeps the 12 most recent senders in memory and saves only explicit rules and preferences. Apps with identical labels share a rule. Windows may group simultaneous banners in one window, so they move together. Custom app pop-ups are outside its scope. Tested on Windows 11. Shell updates can affect detection. No Windhawk installation is required.
 
+## Native tray icons (Windows 11 x64)
+
+In **General → Tray**, turn on **Customize the native Windows tray**. Each column is a physical display. Enable the Windows taskbar on all displays first.
+
+- Check **All apps** on the primary display to include hidden icons and future apps. Check specific rows on other displays to copy just those icons.
+- To move an icon, check the destinations and clear its original column. Multiple icons registered by one executable share its rule when DMT can identify the executable.
+- **Quick settings** controls the native network, volume and battery group for each display. The clock and Windows overflow menu keep their original behavior.
+- **Tray preferences → Reset to Windows defaults** clears the rules. Turning the feature off restores the original tray lists and retains the rules. Launch DMT again to open settings if you hide its icon.
+
+The optional DmtTray.dll component uses Windows XAML Diagnostics in Explorer. DMT sends per-window visibility choices to the extension. It restores the original Windows lists when DMT disconnects. The DLL may stay mapped until sign-out. Avoid combining this feature with another XAML diagnostics tool targeting the taskbar.
+
+During development, repeated diagnostics connections caused Explorer to restart on Windows 11. The extension now reuses the original connection when toggled and blocks a second registration in that Explorer process. If you close DMT completely and reopen it, the tray feature can be unavailable until sign-out. The fix has passed simulated toggling tests and still needs validation on a disposable Windows desktop.
+
+This is experimental. Windows builds and third-party shell customizations can change the tray structure. Some icons only expose a label. Identical labels can share a setting, and changing labels can require reselection. Use **Refresh** if Windows delays an update. An app may still position its own menu on the primary monitor.
+
 ## Build on Windows
 
-Use a Windows developer shell with MSBuild, NuGet CLI, the .NET Framework 4.0 Client Profile and 4.5 reference assemblies, and PowerShell 7. The tests target .NET Framework 4.5. Run these commands from the repository root.
+Use a Windows developer shell with MSBuild, NuGet CLI, the .NET Framework 4.0 Client Profile and 4.5 reference assemblies, and PowerShell 7. The tests target .NET Framework 4.5. Building the native tray component requires Windows 11 x64 and stable x64 Rust with the MSVC build tools or MinGW-w64 binutils on PATH. The installer builds it automatically. For a portable build, run **installer\Build-Tray.ps1** after MSBuild. Run these commands from the repository root.
 
 ```powershell
 nuget restore DMT\DMT.sln

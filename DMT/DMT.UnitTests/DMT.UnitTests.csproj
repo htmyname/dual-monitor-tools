@@ -48,6 +48,7 @@
     <Compile Include="Library\Wallpaper\ImageFitter_Test.cs" />
     <Compile Include="Modules\Cursor\PrimaryReturnDelay_Test.cs" />
     <Compile Include="NotificationPlacement_Test.cs" />
+    <Compile Include="TrayProfile_Test.cs" />
     <Compile Include="Options_Test.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
   </ItemGroup>
