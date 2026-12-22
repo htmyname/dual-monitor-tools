@@ -64,6 +64,7 @@ namespace DMT.Modules.General
 		NotificationOptionsPanel _notificationOptionsPanel;
 		MultiTray _tray;
 		TrayOptionsPanel _trayPanel;
+		TaskbarOptionsPanel _taskbarPanel;
 
 		IntSetting MonitorOrderSetting { get; set; }
 		StringSetting MonitorNameOrderSetting { get; set; }
@@ -253,7 +254,12 @@ namespace DMT.Modules.General
 			if (_notifications != null) _notifications.InvalidateDisplays();
 			if (_notificationOptionsPanel != null) _notificationOptionsPanel.RefreshDisplays();
 			if (_trayPanel != null) _trayPanel.RefreshDisplays();
-			if (_tray != null) _tray.Schedule();
+			if (_tray != null)
+			{
+				_tray.Sizing.Invalidate();
+				if (_taskbarPanel != null) _taskbarPanel.RefreshDisplays();
+				_tray.Schedule();
+			}
 			if (_generalMonitorNamesOptionsPanel == null && _generalMonitorOrderingOptionsPanel == null && _generalMonitorsOptionsPanel == null)
 				return;
 			DisplayDevices displayDevices = GetDisplayDevices();
@@ -363,6 +369,8 @@ namespace DMT.Modules.General
 			}
 			if (_tray != null)
 			{
+				options.Nodes.Add(new ModuleOptionNodeLeaf("Taskbar", () => TrackPanel(
+					new TaskbarOptionsPanel(_tray), panel => _taskbarPanel = panel)));
 				options.Nodes.Add(new ModuleOptionNodeLeaf("Tray", () => TrackPanel(
 					new TrayOptionsPanel(_tray), panel => _trayPanel = panel)));
 			}

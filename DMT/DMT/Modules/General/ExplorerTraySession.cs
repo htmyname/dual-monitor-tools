@@ -18,16 +18,23 @@ namespace DMT.Modules.General
 	sealed class TraySnapshot
 	{
 		public TraySource Source;
+		public bool IncludesTray;
 		public readonly List<TrayApp> Icons = new List<TrayApp>();
 		public readonly Dictionary<string, long> Windows = new Dictionary<string, long>();
 
-		public string Rule(string device, TrayProfile profile, bool primary)
+		public string Rule(string device, TrayProfile profile, bool primary, BarSize size = null)
 		{
 			long handle;
 			if (!Windows.TryGetValue(device, out handle)) return null;
 			var value = new StringBuilder();
-			value.Append(handle).Append(':').Append((profile.QuickSettings ?? primary) ? '1' : '0').Append(':');
-			foreach (var icon in Icons) value.Append(profile.Shows(icon, primary) ? '1' : '0');
+			value.Append(handle).Append(':');
+			if (profile == null) value.Append("-:");
+			else
+			{
+				value.Append((profile.QuickSettings ?? primary) ? '1' : '0').Append(':');
+				foreach (var icon in Icons) value.Append(profile.Shows(icon, primary) ? '1' : '0');
+			}
+			if (size != null) value.Append(':').Append(size);
 			return value.ToString();
 		}
 	}
@@ -39,16 +46,21 @@ namespace DMT.Modules.General
 		readonly AutoResetEvent _signal = new AutoResetEvent(false);
 		readonly Action<TraySnapshot> _update;
 		readonly Action<Exception> _failure;
+		readonly Action<bool> _layoutResult;
+		volatile bool _includeTray;
 		volatile bool _stop;
 		volatile bool _scan = true;
 		volatile bool _paused;
 		volatile bool _check;
 		string _command;
 
-		public ExplorerTraySession(Action<TraySnapshot> update, Action<Exception> failure)
+		public ExplorerTraySession(Action<TraySnapshot> update, Action<Exception> failure,
+			bool includeTray = true, Action<bool> layoutResult = null)
 		{
 			_update = update;
 			_failure = failure;
+			_includeTray = includeTray;
+			_layoutResult = layoutResult;
 		}
 
 		public void Start()
@@ -76,6 +88,12 @@ namespace DMT.Modules.General
 			_paused = false;
 			_scan = true;
 			Wake();
+		}
+
+		public void Scan(bool includeTray)
+		{
+			_includeTray = includeTray;
+			Scan();
 		}
 
 		public void Apply(string command)
@@ -141,15 +159,17 @@ namespace DMT.Modules.General
 				if (_check)
 				{
 					_check = false;
-					if (!_scan && last != null && last.Source.Changed()) _scan = true;
+					if (!_scan && last != null && last.IncludesTray && last.Source.Changed()) _scan = true;
 				}
 				if (_scan)
 				{
 					_scan = false;
 					Interlocked.Exchange(ref _command, null);
-					output.WriteLine("scan");
+					bool includeTray = _includeTray;
+					output.WriteLine(includeTray ? "scan" : "bars");
 					last = ReadSnapshot(input);
-					if (!_paused && !_stop) _update(last);
+					last.IncludesTray = includeTray;
+					if (!_paused && !_stop && !_scan) _update(last);
 				}
 				else
 				{
@@ -157,7 +177,9 @@ namespace DMT.Modules.General
 					if (!string.IsNullOrEmpty(command))
 					{
 						output.WriteLine("apply " + command);
-						if (input.ReadLine() != "ok") throw new IOException("Explorer could not apply the tray layout.");
+						string result = input.ReadLine();
+						if (result != "ok" && result != "partial") throw new IOException("Explorer could not apply the tray layout.");
+						if (_layoutResult != null) _layoutResult(result == "ok");
 					}
 				}
 				if (!_stop) _signal.WaitOne();

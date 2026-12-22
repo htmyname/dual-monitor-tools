@@ -301,6 +301,8 @@
     <Compile Include="Modules\General\NotificationSender.cs" />
     <Compile Include="Modules\General\NotificationWatcher.cs" />
     <Compile Include="Modules\General\MultiTray.cs" />
+    <Compile Include="Modules\General\TaskbarSizing.cs" />
+    <Compile Include="Modules\General\TaskbarOptionsPanel.cs" />
     <Compile Include="Modules\General\QuickSettingsPlacement.cs" />
     <Compile Include="Modules\General\TrayOptionsPanel.cs" />
     <Compile Include="Modules\General\TrayProfile.cs" />

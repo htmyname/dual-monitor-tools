@@ -21,6 +21,7 @@ use windows::Win32::System::Com::*;
 use windows::Win32::System::Ole::*;
 use windows_core::*;
 use xaml::Windows::UI::Xaml::FrameworkElement;
+mod sizing;
 
 const CLASS: GUID = GUID::from_u128(0x27be436e_efc1_4a57_868e_58ad25c9bc64);
 #[repr(C)]
@@ -114,6 +115,8 @@ struct Ui {
     saved: Vec<Saved>,
     entries: Vec<Entry>,
     overflow: Option<FrameworkElement>,
+    layouts: HashMap<usize, sizing::Layout>,
+    refresh_queued: bool,
 }
 thread_local! {static UI:RefCell<Ui>=RefCell::new(Ui::default());}
 fn window_class(hwnd: usize) -> String {
@@ -167,6 +170,17 @@ impl ITreeCallback_Impl for Watch_Impl {
                 return;
             }
             let ty = PCWSTR(e.class).to_string().unwrap_or_default();
+            if matches!(
+                ty.as_str(),
+                "Taskbar.TaskListButton"
+                    | "Taskbar.TaskListLabeledButton"
+                    | "Taskbar.TaskListButtonPanel"
+                    | "SystemTray.NotifyIconView"
+            ) || (!e.name.is_null() && PCWSTR(e.name).as_wide() == w!("Icon").as_wide())
+            {
+                sizing::queue_refresh();
+                return;
+            }
             if !matches!(
                 ty.as_str(),
                 "Windows.UI.Xaml.Hosting.DesktopWindowXamlSource"
@@ -398,6 +412,10 @@ struct Saved {
 
 impl Ui {
     fn restore(&mut self) {
+        self.layouts.clear();
+        self.restore_tray();
+    }
+    fn restore_tray(&mut self) {
         for saved in self.saved.drain(..).rev() {
             let _ = saved.control.SetItemsSource(&saved.source);
             let _ = saved.control.SetVisibility(saved.visibility);
@@ -405,8 +423,8 @@ impl Ui {
         }
         self.entries.clear();
     }
-    fn snapshot(&mut self) -> Result<String> {
-        self.restore();
+    fn snapshot(&mut self, include_tray: bool) -> Result<String> {
+        self.restore_tray();
         self.areas
             .retain(|h, c| !window_class(*h).is_empty() && c.IsLoaded().unwrap_or(false));
         let mut rows = String::new();
@@ -417,13 +435,18 @@ impl Ui {
             .map(|(_, area)| area)
             .ok_or(Error::from(E_POINTER))?;
         main.UpdateLayout()?;
-        let icons = icon_views(main).into_iter().map(|v| (v, true)).chain(
-            self.overflow
-                .iter()
-                .flat_map(icon_views)
-                .map(|v| (v, false)),
-        );
-        for (icon, promoted) in icons.take(512) {
+        let icons = include_tray
+            .then(|| icon_views(main))
+            .into_iter()
+            .flatten()
+            .map(|v| (v, true))
+            .chain(
+                self.overflow
+                    .iter()
+                    .flat_map(icon_views)
+                    .map(|v| (v, false)),
+            );
+        for (icon, promoted) in icons.take(if include_tray { 512 } else { 0 }) {
             let Ok(model) = icon.DataContext() else {
                 continue;
             };
@@ -458,7 +481,7 @@ impl Ui {
         Ok(())
     }
 
-    fn apply(&mut self, rules: &[Panel]) -> Result<()> {
+    fn apply(&mut self, rules: &[Panel]) -> Result<bool> {
         let primary = self
             .areas
             .keys()
@@ -473,6 +496,13 @@ impl Ui {
                 .or_else(|| c.ItemsSource().ok())
         });
         let mut applied = 0;
+        let mut complete = true;
+        self.layouts.retain(|h, layout| {
+            rules
+                .iter()
+                .any(|r| r.window == *h && r.size == Some(layout.size))
+                && self.areas.get(h).is_some_and(|area| layout.owns(area))
+        });
         for rule in rules {
             let Some(c) = self.areas.get(&rule.window).cloned() else {
                 continue;
@@ -482,6 +512,10 @@ impl Ui {
                 continue;
             }
             if rule.icons.len() != self.entries.len() {
+                continue;
+            }
+            if !rule.tray {
+                applied += 1;
                 continue;
             }
             let original = self
@@ -530,12 +564,35 @@ impl Ui {
         if applied == 0 {
             return Err(E_POINTER.into());
         }
-        Ok(())
+        for rule in rules {
+            let Some(size) = rule.size else { continue };
+            let Some(area) = self.areas.get(&rule.window) else {
+                continue;
+            };
+            if let std::collections::hash_map::Entry::Vacant(slot) = self.layouts.entry(rule.window)
+            {
+                match sizing::Layout::new(rule.window, area, size) {
+                    Ok(layout) => {
+                        slot.insert(layout);
+                    }
+                    Err(_) => {
+                        complete = false;
+                        continue;
+                    }
+                }
+            }
+            if let Some(layout) = self.layouts.get_mut(&rule.window) {
+                complete &= layout.update().unwrap_or(false);
+            }
+        }
+        Ok(complete && applied == rules.len())
     }
 }
 
 struct Panel {
     window: usize,
+    tray: bool,
+    size: Option<sizing::Size>,
     quick: bool,
     icons: Vec<bool>,
 }
@@ -543,13 +600,20 @@ impl Panel {
     fn parse(field: &str) -> Option<Self> {
         let mut fields = field.split(':');
         let window = fields.next()?.parse().ok()?;
-        let quick = match fields.next()? {
+        let flag = fields.next()?;
+        let quick = match flag {
+            "-" => false,
             "0" => false,
             "1" => true,
             _ => return None,
         };
         let bits = fields.next()?;
+        let size = match fields.next() {
+            Some(value) => Some(sizing::Size::parse(value)?),
+            None => None,
+        };
         if bits.len() > 512
+            || (flag == "-" && !bits.is_empty())
             || !bits.bytes().all(|b| b == b'0' || b == b'1')
             || fields.next().is_some()
         {
@@ -557,13 +621,15 @@ impl Panel {
         }
         Some(Self {
             window,
+            size,
+            tray: flag != "-",
             quick,
             icons: bits.bytes().map(|b| b == b'1').collect(),
         })
     }
 }
 
-// A local DMT session only sends display handles and visibility bits. No paths,
+// A local DMT session only sends taskbar handles, visibility bits and bounded dimensions. No paths,
 // executable commands or property names are accepted from the pipe.
 fn run(d: &Dispatcher, pipe: std::fs::File) -> Result<()> {
     let mut reader = BufReader::new(pipe);
@@ -582,10 +648,11 @@ fn run(d: &Dispatcher, pipe: std::fs::File) -> Result<()> {
             if writeln!(reader.get_mut(), "ok").is_err() {
                 break;
             }
-        } else if line == "scan" {
+        } else if line == "scan" || line == "bars" {
+            let include_tray = line == "scan";
             let (tx, rx) = std::sync::mpsc::channel();
             dispatch(d, move |ui| {
-                let _ = tx.send(ui.snapshot()?);
+                let _ = tx.send(ui.snapshot(include_tray)?);
                 Ok(())
             })?;
             let Ok(rows) = rx.recv() else {
@@ -603,8 +670,17 @@ fn run(d: &Dispatcher, pipe: std::fs::File) -> Result<()> {
             else {
                 break;
             };
-            dispatch(d, move |ui| ui.apply(&panels))?;
-            if writeln!(reader.get_mut(), "ok").is_err() {
+            let (tx, rx) = std::sync::mpsc::channel();
+            dispatch(d, move |ui| {
+                let _ = tx.send(ui.apply(&panels)?);
+                Ok(())
+            })?;
+            let response = if rx.recv() == Ok(true) {
+                "ok"
+            } else {
+                "partial"
+            };
+            if writeln!(reader.get_mut(), "{response}").is_err() {
                 break;
             }
         } else {

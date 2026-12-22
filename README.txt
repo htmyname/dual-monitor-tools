@@ -1,4 +1,4 @@
-Dual Monitor Tools v2.13.4 (independent fork)
+Dual Monitor Tools v2.13.5 (independent fork)
 ------------------------
 
 Independent fork of Dual Monitor Tools 2.13 by Gerald Evans and contributors.
@@ -19,16 +19,24 @@ General - Use Notifications to move Windows banners to the sending
         app's monitor or set a default monitor for each app. This
         optional feature has been tested on Windows 11.
 
+        General > Taskbar previews per-display sizes for the taskbar,
+        buttons, icons and notification area on Windows 11 x64. Match
+        primary uses display density and Windows scaling. Choose Adjust
+        sizes for manual control. Sizing is experimental and off by
+        default. Only visible bottom-docked taskbars are supported.
+        DMT temporarily adjusts the work area and maximized windows
+        on each affected display. Turn sizing off to restore them.
+
         General > Tray controls the native tray on Windows 11 x64.
         Select an app on each monitor where it should be visible.
-        DmtTray.dll uses XAML Diagnostics in Windows Explorer while
-        this option is on. Avoid running other taskbar XAML tools at
+        Both options share DmtTray.dll and use XAML Diagnostics in
+        Windows Explorer. Avoid running other taskbar XAML tools at
         the same time. Disabling the option restores the original
         layout. The DLL may remain loaded until you sign out.
         This experimental feature caused an Explorer restart during
-        repeated connection tests. The mitigation still needs live
-        validation. DMT blocks reattachment until sign-out if the
-        previous extension is still loaded.
+        repeated connection tests. DMT now reuses the connection
+        across toggles. After exiting DMT, the feature may be
+        unavailable until sign-out if the extension is still loaded.
 
 Cursor - Control movement of cursor between monitors.
         The cursor can be locked to a monitor or made sticky, so extra

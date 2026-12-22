@@ -171,9 +171,14 @@ namespace DMT.Modules.General
 
 		public static int Dpi(Screen screen)
 		{
-			var point = new NativeMethods.POINT { x = screen.Bounds.Left, y = screen.Bounds.Top };
 			uint x, y;
-			return GetDpiForMonitor(MonitorFromPoint(point, 2), 0, out x, out y) == 0 && x > 0 ? (int)x : 96;
+			return TryDpi(screen, 0, out x, out y) && x > 0 ? (int)x : 96;
+		}
+
+		internal static bool TryDpi(Screen screen, int type, out uint x, out uint y)
+		{
+			var point = new NativeMethods.POINT { x = screen.Bounds.Left, y = screen.Bounds.Top };
+			return GetDpiForMonitor(MonitorFromPoint(point, 2), type, out x, out y) == 0;
 		}
 
 		public void Dispose()
