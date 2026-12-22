@@ -60,6 +60,8 @@ namespace DMT.Modules.General
 		GeneralMonitorNamesOptionsPanel _generalMonitorNamesOptionsPanel;
 		GeneralMonitorOrderingOptionsPanel _generalMonitorOrderingOptionsPanel;
 		GeneralMonitorsOptionsPanel _generalMonitorsOptionsPanel;
+		NotificationPlacement _notifications;
+		NotificationOptionsPanel _notificationOptionsPanel;
 
 		IntSetting MonitorOrderSetting { get; set; }
 		StringSetting MonitorNameOrderSetting { get; set; }
@@ -246,6 +248,8 @@ namespace DMT.Modules.General
 		/// </summary>
 		public override void DisplayResolutionChanged()
 		{
+			if (_notifications != null) _notifications.InvalidateDisplays();
+			if (_notificationOptionsPanel != null) _notificationOptionsPanel.RefreshDisplays();
 			if (_generalMonitorNamesOptionsPanel == null && _generalMonitorOrderingOptionsPanel == null && _generalMonitorsOptionsPanel == null)
 				return;
 			DisplayDevices displayDevices = GetDisplayDevices();
@@ -315,6 +319,12 @@ namespace DMT.Modules.General
 			Monitor.MonitorOrder = (Monitor.EMonitorOrder)MonitorOrderSetting.Value;
 			Monitor.MonitorNameOrder = MonitorNameOrderFromString(MonitorNameOrderSetting.Value);
 			Monitor.MonitorNames = MonitorNamesFromString(MonitorNamesSetting.Value);
+			if (_localEnvironment.IsWin10OrLater()) _notifications = new NotificationPlacement(_settingsService, _logger);
+		}
+
+		public override void Terminate()
+		{
+			if (_notifications != null) _notifications.Dispose();
 		}
 
 		/// <summary>
@@ -337,6 +347,11 @@ namespace DMT.Modules.General
 			if (_localEnvironment.IsWin7OrLater())
 			{
 				options.Nodes.Add(new ModuleOptionNodeLeaf("Monitors", () => TrackPanel(new GeneralMonitorsOptionsPanel(this, GetDisplayDevices()), panel => _generalMonitorsOptionsPanel = panel)));
+			}
+			if (_notifications != null)
+			{
+				options.Nodes.Add(new ModuleOptionNodeLeaf("Notifications", () => TrackPanel(
+					new NotificationOptionsPanel(_notifications, _appForm.ShowTestNotification), panel => _notificationOptionsPanel = panel)));
 			}
 			options.Nodes.Add(new ModuleOptionNodeLeaf("Monitor names", () => TrackPanel(new GeneralMonitorNamesOptionsPanel(this, GetDisplayDevices()), panel => _generalMonitorNamesOptionsPanel = panel), advanced: true));
 			options.Nodes.Add(new ModuleOptionNodeLeaf("Monitor order", () => TrackPanel(new GeneralMonitorOrderingOptionsPanel(this, GetDisplayDevices()), panel => _generalMonitorOrderingOptionsPanel = panel), advanced: true));

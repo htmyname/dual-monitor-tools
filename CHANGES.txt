@@ -5,6 +5,13 @@ Modified by htmyname on 2026-12-22 and distributed under the GNU GPL v3.
 Fork: https://github.com/htmyname/dual-monitor-tools
 Original project: https://dualmonitortool.sourceforge.net/
 
+Changes in version 2.13.3 (independent fork)
+-------------------------------------------
+
+Added optional Windows notification placement in General. Follow the
+sending app's visible window, choose per-app and global defaults, and
+adjust alignment and margins. Windows may move stacked banners together.
+
 Changes in version 2.13.2 (independent fork)
 ---------------------------------------
 

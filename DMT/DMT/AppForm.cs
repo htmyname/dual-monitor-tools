@@ -125,6 +125,11 @@ namespace DMT
 			notifyIcon.ShowBalloonTip(5 * 1000);
 		}
 
+		public void ShowTestNotification()
+		{
+			notifyIcon.ShowBalloonTip(4000, "Dual Monitor Tools", "Check the monitor, position and margins.", ToolTipIcon.Info);
+		}
+
 		/// <summary>
 		/// Triggers processing to be performed when monitor ordering changes
 		/// (A bit tacky putting this in the window, but avoids having to pass the controller to the module that want's to fire this)

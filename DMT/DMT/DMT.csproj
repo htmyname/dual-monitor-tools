@@ -52,6 +52,11 @@
     <Reference Include="System.Data" />
     <Reference Include="System.Deployment" />
     <Reference Include="System.Drawing" />
+    <Reference Include="UIAutomationClient" />
+    <Reference Include="UIAutomationTypes" />
+    <Reference Include="WindowsBase">
+      <Aliases>AutomationBase</Aliases>
+    </Reference>
     <Reference Include="System.Windows.Forms" />
     <Reference Include="System.Xml" />
   </ItemGroup>
@@ -291,6 +296,10 @@
     </Compile>
     <Compile Include="Library\Environment\AutoStart.cs" />
     <Compile Include="Modules\General\GeneralModule.cs" />
+    <Compile Include="Modules\General\NotificationOptionsPanel.cs" />
+    <Compile Include="Modules\General\NotificationPlacement.cs" />
+    <Compile Include="Modules\General\NotificationSender.cs" />
+    <Compile Include="Modules\General\NotificationWatcher.cs" />
     <Compile Include="Modules\General\GeneralOptionsPanel.cs">
       <SubType>UserControl</SubType>
     </Compile>

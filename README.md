@@ -10,6 +10,7 @@ Modified by @htmyname on 2026-12-22. See the [change log](CHANGES.txt) for detai
 
 - **2.13.1** adds a configurable delay before cursor restrictions resume, reorganises the WinForms settings window and loads pages on demand.
 - **2.13.2** fixes overlapping labels, black backgrounds and unnecessary scroll bars when resizing the settings window.
+- **2.13.3** routes Windows notification banners by app and monitor.
 
 ![Cursor settings with the primary area delay enabled](docs/cursor.png)
 
@@ -18,6 +19,16 @@ Modified by @htmyname on 2026-12-22. See the [change log](CHANGES.txt) for detai
 Open **Cursor → Sticky**, enable **Delay locking when returning to primary working area** and choose 1–300 seconds. The default is 10 seconds.
 
 In Sticky or Locked mode, returning from another display starts a period of free movement. Leaving the primary area cancels the countdown. Each return starts a new one. The existing keyboard and mouse exceptions remain available under **Free movement exceptions**. Free mode stays unrestricted.
+
+## Windows notifications
+
+In **General → Notifications**, enable **Move Windows notifications**. Choose one of nine positions and use **Margins** for additional spacing from the edges. Values are scaled for the target display. Click **Show test notification** to check your layout.
+
+1. **Follow the sending app’s window** uses the frontmost visible window DMT can match. Turn it off to use fixed destinations even while apps are open.
+2. **App defaults** assigns a monitor when the app is minimized, in the tray or unmatched. Choose a recent sender or type its exact display name. If it differs from the executable, enter the optional process name to help DMT match the window. Select **Save app default**.
+3. **Default monitor** starts on the primary monitor. You can choose another display or the monitor under the cursor. If a display is disconnected, DMT falls back to the next available choice, ending with the primary monitor.
+
+This optional feature uses Windows events and UI Automation. DMT reads the sender label, keeps the 12 most recent senders in memory and saves only explicit rules and preferences. Apps with identical labels share a rule. Windows may group simultaneous banners in one window, so they move together. Custom app pop-ups are outside its scope. Tested on Windows 11. Shell updates can affect detection. No Windhawk installation is required.
 
 ## Build on Windows
 

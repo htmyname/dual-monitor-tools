@@ -1,4 +1,4 @@
-Dual Monitor Tools v2.13.2 (independent fork)
+Dual Monitor Tools v2.13.3 (independent fork)
 ------------------------
 
 Independent fork of Dual Monitor Tools 2.13 by Gerald Evans and contributors.
@@ -14,6 +14,10 @@ DmtWallpaper.scr.
 
 DMT.exe is the main tool which will reside in the Windows Notification Area
 and contains the following modules:
+
+General - Use Notifications to move Windows banners to the sending
+        app's monitor or set a default monitor for each app. This
+        optional feature has been tested on Windows 11.
 
 Cursor - Control movement of cursor between monitors.
         The cursor can be locked to a monitor or made sticky, so extra
