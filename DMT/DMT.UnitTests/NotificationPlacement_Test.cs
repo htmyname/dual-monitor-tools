@@ -1,14 +1,151 @@
 ﻿using System;
 using System.Drawing;
 using System.Linq;
+using System.Runtime.InteropServices;
+using System.Threading;
+using System.Windows.Forms;
+using DMT.Library.PInvoke;
 using DMT.Modules.General;
 using NUnit.Framework;
+using BannerAction = DMT.Modules.General.NotificationWatcher.BannerAction;
+using BannerEvent = DMT.Modules.General.NotificationWatcher.BannerEvent;
 
 namespace DMT.UnitTests
 {
+	[TestFixture, Apartment(ApartmentState.STA)]
+	public class NotificationCover_Test
+	{
+		[DllImport("user32.dll")]
+		static extern int GetWindowRgnBox(IntPtr window, out NativeMethods.RECT bounds);
+
+		static int RegionType(IntPtr window)
+		{
+			NativeMethods.RECT region;
+			return GetWindowRgnBox(window, out region);
+		}
+
+		[Test]
+		public void KeepsBannerCoveredUntilPlacementAndIgnoresClosingGeometry()
+		{
+			using (var form = new Form())
+			using (var cover = new NotificationCover())
+			{
+				IntPtr window = form.Handle;
+				cover.HiddenLayout(window, true);
+				Assert.AreEqual(2, RegionType(window));
+				cover.Begin(window);
+				cover.Reveal();
+				Assert.AreEqual(0, RegionType(window));
+				cover.Dismiss(window);
+				cover.HiddenLayout(window, true);
+				Assert.AreEqual(0, RegionType(window));
+				cover.HiddenLayout(window, false);
+				cover.HiddenLayout(window, true);
+				Assert.AreEqual(2, RegionType(window));
+				cover.Dismiss(window);
+				Assert.AreEqual(0, RegionType(window));
+			}
+		}
+
+		[Test]
+		public void PreservesOtherWindowRegionsBeforeAndDuringPlacement()
+		{
+			using (var form = new Form())
+			using (var cover = new NotificationCover())
+			{
+				IntPtr window = form.Handle;
+				form.Region = new Region(new Rectangle(1, 2, 50, 40));
+				cover.Begin(window);
+				cover.Reveal();
+				NativeMethods.RECT bounds;
+				Assert.AreEqual(2, GetWindowRgnBox(window, out bounds));
+				Assert.AreEqual(1, bounds.left);
+				form.Region = null;
+				cover.Begin(window);
+				form.Region = new Region(new Rectangle(10, 20, 50, 40));
+				cover.Reveal();
+				Assert.AreEqual(2, GetWindowRgnBox(window, out bounds));
+				Assert.AreEqual(10, bounds.left);
+			}
+		}
+
+		[Test]
+		public void DisposeAndStartupRecoveryRevealTheOriginalWindow()
+		{
+			using (var form = new Form())
+			{
+				IntPtr window = form.Handle;
+				using (var cover = new NotificationCover())
+				{
+					cover.Begin(window);
+					Assert.AreEqual(2, RegionType(window));
+					NotificationCover.Restore(window);
+					Assert.AreEqual(0, RegionType(window));
+				}
+				using (var cover = new NotificationCover()) cover.Begin(window);
+				Assert.AreEqual(0, RegionType(window));
+			}
+		}
+
+		[Test]
+		public void MissingDestinationEventCannotLeaveTheBannerCovered()
+		{
+			using (var form = new Form())
+			using (var cover = new NotificationCover())
+			{
+				IntPtr window = form.Handle;
+				cover.HiddenLayout(window, true);
+				Assert.AreEqual(2, RegionType(window));
+				var elapsed = System.Diagnostics.Stopwatch.StartNew();
+				while (RegionType(window) != 0 && elapsed.ElapsedMilliseconds < 2000)
+				{
+					Application.DoEvents();
+					Thread.Sleep(10);
+				}
+				Assert.AreEqual(0, RegionType(window));
+				cover.HiddenLayout(window, true);
+				Assert.AreEqual(0, RegionType(window));
+			}
+		}
+	}
+
 	[TestFixture]
 	public class NotificationPlacement_Test
 	{
+		[Test]
+		public void BannerPositionedWhileCloakedNeedsNoFurtherResize()
+		{
+			// The shell published all the location events before revealing the banner.
+			Assert.AreEqual(BannerAction.Cancel, NotificationWatcher.ActionFor(
+				BannerEvent.LocationChange, Rectangle.Empty, Rectangle.Empty));
+			Assert.AreEqual(BannerAction.Read, NotificationWatcher.ActionFor(
+				BannerEvent.Uncloaked, Rectangle.Empty, Rectangle.Empty));
+		}
+
+		[Test]
+		public void ReusedBannerAtPreviousDestinationStillReadsTheNewSender()
+		{
+			var destination = new Rectangle(4526, 1068, 594, 300);
+			Assert.AreEqual(BannerAction.Ignore, NotificationWatcher.ActionFor(
+				BannerEvent.LocationChange, destination, destination));
+			Assert.AreEqual(BannerAction.Read, NotificationWatcher.ActionFor(
+				BannerEvent.Show, destination, destination));
+			Assert.AreEqual(BannerAction.Read, NotificationWatcher.ActionFor(
+				BannerEvent.Uncloaked, destination, destination));
+		}
+
+		[Test]
+		public void DismissingABannerCancelsPendingPlacement()
+		{
+			var bounds = new Rectangle(1966, 1228, 594, 300);
+			Assert.AreEqual(BannerAction.Read, NotificationWatcher.ActionFor(
+				BannerEvent.LocationChange, bounds, Rectangle.Empty));
+			Assert.AreEqual(BannerAction.Cancel, NotificationWatcher.ActionFor(
+				BannerEvent.Cloaked, bounds, Rectangle.Empty));
+			Assert.AreEqual(BannerAction.Cancel, NotificationWatcher.ActionFor(
+				BannerEvent.Hide, bounds, Rectangle.Empty));
+		}
+
 		[TestCase(0, -990, 40)]
 		[TestCase(1, -600, 40)]
 		[TestCase(2, -210, 40)]

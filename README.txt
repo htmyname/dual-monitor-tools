@@ -1,8 +1,8 @@
-Dual Monitor Tools v2.13.15 (independent fork)
+Dual Monitor Tools v2.13.17 (independent fork)
 ------------------------
 
 Independent fork of Dual Monitor Tools 2.13 by Gerald Evans and contributors.
-Modified by htmyname on 2026-12-22 and distributed under the GNU GPL v3.
+Modified by htmyname on 2026-12-26 and distributed under the GNU GPL v3.
 Fork: https://github.com/htmyname/dual-monitor-tools
 Original project: https://dualmonitortool.sourceforge.net/
 

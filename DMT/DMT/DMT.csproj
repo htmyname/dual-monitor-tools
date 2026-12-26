@@ -300,6 +300,7 @@
     <Compile Include="Modules\General\NotificationOptionsPanel.cs" />
     <Compile Include="Modules\General\NotificationRuleEditor.cs" />
     <Compile Include="Modules\General\NotificationPlacement.cs" />
+    <Compile Include="Modules\General\NotificationCover.cs" />
     <Compile Include="Modules\General\NotificationSender.cs" />
     <Compile Include="Modules\General\NotificationWatcher.cs" />
     <Compile Include="Modules\General\MultiTray.cs" />

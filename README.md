@@ -4,25 +4,7 @@
 
 Dual Monitor Tools is a collection of Windows utilities for moving the cursor and windows between monitors, creating shortcuts, taking snapshots and managing wallpapers.
 
-## Changes in this fork
-
-Modified by @htmyname on 2026-12-22. See the [change log](CHANGES.txt) for details.
-
-- **2.13.1** adds a configurable delay before cursor restrictions resume, reorganises the WinForms settings window and loads pages on demand.
-- **2.13.2** fixes overlapping labels, black backgrounds and unnecessary scroll bars when resizing the settings window.
-- **2.13.3** routes Windows notification banners by app and monitor.
-- **2.13.4** adds independent app selection for each native Windows 11 tray.
-- **2.13.5** adds experimental taskbar sizing and physical-size recommendations for mixed-DPI displays.
-- **2.13.6** adds per-display diagonal calibration and shows the estimated rendered sizes in pixels.
-- **2.13.7** adds persistent notification icon visibility rules by executable.
-- **2.13.8** adds visual taskbar calibration and limits switch clicks to the visible control.
-- **2.13.9** lets the pointer move freely across displays during calibration.
-- **2.13.10** adds a single reset for all taskbar size profiles and calibrations.
-- **2.13.11** adds explicit taskbar saves, profile copying and a retry for partial layouts.
-- **2.13.12** guides visual calibration, restores per-monitor icon rules after window changes and adds executable pickers.
-- **2.13.13** keeps temporary shortcuts available through the hidden icons menu, updates secondary trays in place and aligns snapped windows with resized taskbars.
-- **2.13.14** checks this fork's GitHub releases for updates and opens project help on GitHub.
-- **2.13.15** lists saved notification apps and lets you edit each app's name, executable and fallback monitor.
+[Download the latest release](https://github.com/htmyname/dual-monitor-tools/releases/latest) · [Changelog](CHANGES.txt)
 
 ![Cursor settings with the primary area delay enabled](docs/cursor.png)
 
@@ -51,6 +33,8 @@ In **General → Notifications**, enable **Move Windows notifications**. Choose 
 3. **Default monitor** starts on the primary monitor. You can choose another display or the monitor under the cursor. If a display is disconnected, DMT falls back to the next available choice, ending with the primary monitor.
 
 DMT keeps saved rules in your profile across restarts and upgrades. A disconnected monitor stays assigned to the app until you change it. The 12 most recent senders are temporary suggestions in the app editor. Apps with identical sender names share a rule.
+
+DMT reveals a new banner when Windows confirms its position. If placement fails or takes longer than 500 ms, DMT lets Windows show it at its current location. DMT leaves existing custom window regions intact.
 
 This optional feature uses Windows events and UI Automation to read the sender label. Windows may group simultaneous banners in one window, so they move together. Custom app pop-ups are outside its scope. Tested on Windows 11. Shell updates can affect detection. No Windhawk installation is required.
 
